@@ -93,10 +93,13 @@
                     "type": "string",
                     "description": "IUPAC reverse primer (required unless --no_trimming)."
                 },
+                "skip_trimming": {
+                    "type": "boolean",
+                    "description": "Skip cutadapt primer trimming (off when not given); --forward_primer and --reverse_primer must then be empty."
+                },
                 "no_trimming": {
                     "type": "boolean",
-                    "default": false,
-                    "description": "Skip cutadapt primer trimming."
+                    "description": "Deprecated alias of --skip_trimming; prefer --skip_trimming."
                 },
                 "primer_error_rate": {
                     "type": "number",
@@ -191,6 +194,11 @@
                     "default": 10,
                     "minimum": 1,
                     "description": "vsearch --maxhits for the find_similar_sequences self-search."
+                },
+                "skip_mumu": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Skip the mumu post-clustering curation (e.g. mock communities, very few samples); --similar_id / --similar_query_cov / --similar_maxhits must then stay at their defaults."
                 },
                 "max_ee": {
                     "type": "number",

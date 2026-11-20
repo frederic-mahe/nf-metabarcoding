@@ -1,6 +1,6 @@
 #!/usr/bin/env nextflow
 
-include { normalize_path; validate_params; samplesheet_profile; check_primer_format; parse_accessions; resource_size_warnings; slurm_account_requirement_error; coerce_bool; vsearch_version_error } from './modules/local/functions.nf'
+include { normalize_path; validate_params; samplesheet_profile; check_primer_format; parse_accessions; resource_size_warnings; slurm_account_requirement_error; coerce_bool; vsearch_version_error; trimming_switch } from './modules/local/functions.nf'
 include { fetch_accessions } from './subworkflows/local/fetch.nf'
 include { part_A } from './subworkflows/local/part_a.nf'
 include { part_B; part_B_shadow } from './subworkflows/local/part_b.nf'
@@ -235,9 +235,13 @@ workflow from_fastq {
     // [S18]/[S20]: primers and --no_trimming are mutually exclusive — when
     // params.no_trimming is true, forward_primer and reverse_primer must be
     // empty and the trim_primers step is skipped; otherwise both are required.
-    if ( coerce_bool(params.no_trimming) ) {
-        assert !params.forward_primer : "--forward_primer must be empty when --no_trimming is set"
-        assert !params.reverse_primer : "--reverse_primer must be empty when --no_trimming is set"
+    // [S139]: --skip_trimming, or its deprecated alias --no_trimming; the
+    // messages name the flag the user set.
+    def trimming
+    trimming = trimming_switch(params.no_trimming, params.skip_trimming)
+    if ( trimming.skip ) {
+        assert !params.forward_primer : "--forward_primer must be empty when ${trimming.flag} is set"
+        assert !params.reverse_primer : "--reverse_primer must be empty when ${trimming.flag} is set"
     } else {
         assert params.forward_primer : "--forward_primer must be set (no default)"
         assert params.reverse_primer : "--reverse_primer must be set (no default)"
