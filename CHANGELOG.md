@@ -27,6 +27,9 @@ version here must match `manifest.version` in
   says that mumu was skipped. `--similar_id`, `--similar_query_cov`
   and `--similar_maxhits` must then stay at their defaults (`D26`,
   `[S137]`, `[S138]`).
+- Part B warns when a run has fewer than three samples, since mumu then
+  merges similar OTUs almost systematically, and points to
+  `--skip_mumu` (`D27`, `[S140]`).
 - `--skip_trimming` skips the primer trimming step. It replaces
   `--no_trimming` (`D26`, `[S139]`).
 

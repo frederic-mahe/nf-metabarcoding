@@ -306,7 +306,9 @@ then keeps every OTU left by the earlier steps, in the same format,
 and `logs/part_b/<basename>_post_clustering_curation.log` says that
 mumu was skipped (`[S137]`). `--similar_id`, `--similar_query_cov`
 and `--similar_maxhits` only tune mumu, so the run stops if one of
-them is changed together with `--skip_mumu` (`[S138]`).
+them is changed together with `--skip_mumu` (`[S138]`). A Part B run
+with fewer than three samples prints a warning that points to
+`--skip_mumu` (`[S140]`).
 
 ### Adding a custom pattern (`--fastq_pattern`)
 
