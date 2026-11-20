@@ -156,6 +156,20 @@ def skip_mumu_error(skip_mumu, similar) {
 }
 
 
+def few_samples_warning(n_samples, skip_mumu) {
+    // [S140] (D27): with fewer than 3 samples, mumu's co-occurrence test
+    // ([S43]) is met trivially, so similar OTUs get merged. Suggest
+    // --skip_mumu, unless it is already set. Returns null or one console
+    // line of at most 73 characters ([S134]). Pure (no params access)
+    // so it is unit-testable; part_B passes the sample count.
+    if ( coerce_bool(skip_mumu) || n_samples >= 3 ) {
+        return null
+    }
+    def noun = ( n_samples == 1 ) ? 'sample' : 'samples'
+    return "only ${n_samples} ${noun}: mumu may merge distinct OTUs, see --skip_mumu".toString()
+}
+
+
 def effective_outdir(outdir, results_folder) {
     // [S71]: resolve the output root. Precedence: --outdir, then the
     // deprecated --results_folder alias, then the default 'results'.
