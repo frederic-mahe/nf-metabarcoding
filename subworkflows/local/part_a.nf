@@ -129,7 +129,8 @@ workflow part_A {
         to_process = regular_ch
     }
 
-    // trim primers (skipped when --no_trimming is set)
+    // trim primers (skipped when --skip_trimming, or its deprecated alias
+    // --no_trimming, is set)
     def trimmed_ch
     def trim_fwd_log_ch
     def trim_rev_log_ch

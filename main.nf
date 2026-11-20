@@ -232,9 +232,10 @@ workflow from_fastq {
         assert params.fastq_folder : "--fastq_folder must be set (no default)"
     }
 
-    // [S18]/[S20]: primers and --no_trimming are mutually exclusive — when
-    // params.no_trimming is true, forward_primer and reverse_primer must be
-    // empty and the trim_primers step is skipped; otherwise both are required.
+    // [S18]/[S20]: primers and --skip_trimming are mutually exclusive — when
+    // --skip_trimming (or its deprecated alias --no_trimming) is true,
+    // forward_primer and reverse_primer must be empty and the trim_primers
+    // step is skipped; otherwise both are required.
     // [S139]: --skip_trimming, or its deprecated alias --no_trimming; the
     // messages name the flag the user set.
     def trimming
