@@ -1,0 +1,111 @@
+nextflow_function {
+
+    name "trimming_switch"
+    script "modules/local/functions.nf"
+    function "trimming_switch"
+
+    // [S139] (D26): --skip_trimming replaces --no_trimming, which stays
+    // valid as a deprecated alias. Both default to null (not given).
+    // The function returns [skip:, flag:, error:]: whether trimming is
+    // skipped, the flag the user set (for error messages), and an error
+    // when the two flags disagree. The deprecation warning and the
+    // startup abort are covered in tests/main.nf.test.
+
+    test("neither flag given: trimming runs") {
+        // COVERAGE: [S139]
+        tag "ci"
+        when { function { """
+            input[0] = null
+            input[1] = null
+        """ } }
+        then {
+            assert function.success
+            assert function.result == [skip: false, flag: "--skip_trimming", error: null]
+        }
+    }
+
+    test("--skip_trimming alone skips trimming") {
+        // COVERAGE: [S139]
+        tag "ci"
+        when { function { """
+            input[0] = null
+            input[1] = true
+        """ } }
+        then {
+            assert function.success
+            assert function.result == [skip: true, flag: "--skip_trimming", error: null]
+        }
+    }
+
+    test("--no_trimming alone skips trimming and is the flag named") {
+        // COVERAGE: [S139]
+        tag "ci"
+        when { function { """
+            input[0] = true
+            input[1] = null
+        """ } }
+        then {
+            assert function.success
+            assert function.result == [skip: true, flag: "--no_trimming", error: null]
+        }
+    }
+
+    test("both flags true agree") {
+        // COVERAGE: [S139]
+        tag "ci"
+        when { function { """
+            input[0] = true
+            input[1] = true
+        """ } }
+        then {
+            assert function.success
+            assert function.result == [skip: true, flag: "--skip_trimming", error: null]
+        }
+    }
+
+    test("a command-line string 'true' counts as true") {
+        // COVERAGE: [S139]
+        tag "ci"
+        when { function { """
+            input[0] = null
+            input[1] = "true"
+        """ } }
+        then {
+            assert function.success
+            assert function.result.skip == true
+            assert function.result.error == null
+        }
+    }
+
+    test("--no_trimming true with --skip_trimming false is an error naming both") {
+        // COVERAGE: [S139]
+        tag "ci"
+        when { function { """
+            input[0] = true
+            input[1] = false
+        """ } }
+        then {
+            assert function.success
+            def error = function.result.error
+            assert error != null
+            assert error.contains("--no_trimming") && error.contains("--skip_trimming") :
+                "expected both flags named, got: ${error}"
+        }
+    }
+
+    test("--no_trimming false with --skip_trimming true is an error naming both") {
+        // COVERAGE: [S139]
+        tag "ci"
+        when { function { """
+            input[0] = false
+            input[1] = true
+        """ } }
+        then {
+            assert function.success
+            def error = function.result.error
+            assert error != null
+            assert error.contains("--no_trimming") && error.contains("--skip_trimming") :
+                "expected both flags named, got: ${error}"
+        }
+    }
+}

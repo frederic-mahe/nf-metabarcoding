@@ -3295,4 +3295,266 @@ nextflow_pipeline {
                 "expected the minimum-version abort, got: ${msg}"
         }
     }
+
+
+    test("Part B on the mumu_merge fixture: mumu merges the child OTU by default") {
+        // COVERAGE: [S137]
+        // Baseline for the --skip_mumu tests below: the child OTU
+        // co-occurs with its parent in both samples, so mumu merges it.
+        tag "ci"
+        when {
+            params {
+                project_name = "mmdefault"
+                outdir       = "${outputDir}/mumu_default"
+                fasta_folder = "${projectDir}/tests/data/mumu_merge"
+                threads      = 1
+            }
+        }
+        then {
+            assert workflow.success
+            def table = file("${outputDir}/mumu_default/occurrence_table/mmdefault_2_samples_table.tsv")
+            assert table.exists() : "Part B table should exist"
+            assert table.readLines().size() == 2 :
+                "expected header + 1 row (child merged by mumu), got: ${table.readLines()}"
+        }
+    }
+
+    test("--skip_mumu keeps the child OTU and runs no mumu step") {
+        // COVERAGE: [S137], [S45], [S107]
+        tag "ci"
+        when {
+            params {
+                project_name = "mmskip"
+                outdir       = "${outputDir}/mumu_skip"
+                fasta_folder = "${projectDir}/tests/data/mumu_merge"
+                skip_mumu    = true
+                threads      = 1
+            }
+        }
+        then {
+            assert workflow.success
+
+            // No mumu step runs.
+            def tasks = workflow.trace.tasks().collect { it.name }.toString()
+            ["extract_otu_fasta", "find_similar_sequences", "run_mumu"].each { proc ->
+                assert !tasks.contains(proc) :
+                    "${proc} must not run with --skip_mumu, got: ${tasks}"
+            }
+            assert tasks.contains("rebuild_post_mumu_table") :
+                "rebuild_post_mumu_table should still run, got: ${tasks}"
+
+            // Both OTUs are kept, with the post-mumu cloud / chimera
+            // values, renumbered 1..N.
+            def base = "${outputDir}/mumu_skip/occurrence_table/mmskip_2_samples"
+            def rows = file("${base}_table.tsv").readLines()
+            assert rows.size() == 3 : "expected header + 2 rows, got: ${rows}"
+            rows.drop(1).eachWithIndex { row, i ->
+                def cols = row.split("\t")
+                assert cols[0] == "${i + 1}" : "OTUs should be renumbered 1..N, got: ${row}"
+                assert cols[2] == "NA" : "cloud should be NA, got: ${row}"
+                assert cols[6] == "N" : "chimera should be N, got: ${row}"
+            }
+
+            // The post-mumu fasta is still extracted.
+            def fasta = file("${base}_table.fas").readLines()
+            assert fasta.size() == 4 : "expected two fasta records, got: ${fasta}"
+
+            // [S45]: the curation log holds the one-line notice.
+            def logs = "${outputDir}/mumu_skip/logs/part_b/mmskip_2_samples"
+            assert file("${logs}_post_clustering_curation.log").readLines() ==
+                ["mumu skipped (--skip_mumu)"]
+
+            // [S107]: clusters_mumu stays, equal to clusters_merged.
+            def counts = file("${logs}_read_counts.tsv").readLines()*.split("\t")
+            def header = counts[0].toList()
+            def merged = header.indexOf("clusters_merged")
+            def mumu = header.indexOf("clusters_mumu")
+            assert merged >= 0 && mumu >= 0 : "unexpected header: ${header}"
+            counts.drop(1).each { row ->
+                assert row[mumu] == row[merged] :
+                    "clusters_mumu should equal clusters_merged, got: ${row.toList()}"
+            }
+        }
+    }
+
+    test("--skip_mumu also skips mumu on the shadow Part B path") {
+        // COVERAGE: [S137], [S56]
+        tag "ci"
+        when {
+            params {
+                project_name     = "shadowskip"
+                outdir           = "${outputDir}/mumu_skip_shadow"
+                fasta_folder     = "${projectDir}/tests/data/part_b"
+                recover_unmerged = true
+                skip_mumu        = true
+                threads          = 1
+            }
+        }
+        then {
+            assert workflow.success
+            def tasks = workflow.trace.tasks().collect { it.name }.toString()
+            assert !tasks.contains("run_mumu") :
+                "run_mumu must not run on either path, got: ${tasks}"
+            assert tasks.contains("part_B_shadow:skip_mumu_log") :
+                "the shadow path should write its own notice, got: ${tasks}"
+            def shadowLog = file("${outputDir}/mumu_skip_shadow/logs/part_b/shadowskip_1_samples_notmerged_post_clustering_curation.log")
+            assert shadowLog.readLines() == ["mumu skipped (--skip_mumu)"]
+            assert file("${outputDir}/mumu_skip_shadow/occurrence_table/shadowskip_1_samples_notmerged_table.tsv").exists() :
+                "the shadow table should still be published"
+        }
+    }
+
+    test("--skip_mumu with --recluster_id re-clusters the rebuilt table") {
+        // COVERAGE: [S137], [S105]
+        // Same as the --recluster_id test above, without mumu: the three
+        // variants never co-occur, so mumu would keep them anyway, and
+        // re-clustering folds them into one OTU.
+        tag "ci"
+        when {
+            params {
+                project_name = "reclskip"
+                outdir       = "${outputDir}/recl_skip"
+                fasta_folder = "${projectDir}/tests/data/recluster"
+                skip_mumu    = true
+                recluster_id = 0.9
+                threads      = 1
+            }
+        }
+        then {
+            assert workflow.success
+            def tasks = workflow.trace.tasks().collect { it.name }.toString()
+            assert !tasks.contains("run_mumu") : "run_mumu must not run, got: ${tasks}"
+            def rows = file("${outputDir}/recl_skip/occurrence_table/reclskip_3_samples_table.tsv").readLines()
+            assert rows.size() == 2 : "expected header + 1 re-clustered row, got: ${rows}"
+            assert rows[1].split("\t")[1] == "38" : "total should be 20+10+8=38, got: ${rows[1]}"
+        }
+    }
+
+    test("--skip_mumu with a non-default --similar_id stops before any task runs") {
+        // COVERAGE: [S138]
+        tag "ci"
+        when {
+            params {
+                project_name = "mmguard"
+                outdir       = "${outputDir}/mumu_guard"
+                fasta_folder = "${projectDir}/tests/data/mumu_merge"
+                skip_mumu    = true
+                similar_id   = 0.9
+                threads      = 1
+            }
+        }
+        then {
+            assert workflow.failed
+            assert workflow.trace.tasks().size() == 0 :
+                "no task should run, got: ${workflow.trace.tasks()*.name}"
+            def msg = (workflow.stdout + workflow.stderr + workflow.errorReport).toString()
+            assert msg.contains("--skip_mumu") && msg.contains("--similar_id") :
+                "expected the error to name --skip_mumu and --similar_id, got: ${msg}"
+        }
+    }
+
+    test("--skip_trimming true skips the trim_primers step") {
+        // COVERAGE: [S139], [S20]
+        tag "ci"
+        when {
+            params {
+                forward_primer = ""
+                reverse_primer = ""
+                skip_trimming  = true
+                fastq_folder   = "${projectDir}/tests/data"
+                fastq_pattern  = "/paired_merge_ok_{1,2}.fastq.gz"
+                outdir         = "${outputDir}/skip_trimming"
+                threads        = 1
+            }
+        }
+        then {
+            assert workflow.success
+            def out = workflow.trace.tasks().collect { it.name }.toString()
+            assert !out.contains("trim_primers") :
+                "trim_primers should not run with --skip_trimming, got: ${out}"
+            assert out.contains("filter_and_convert_to_fasta") :
+                "the other Part A processes should run, got: ${out}"
+            // No deprecation warning: --no_trimming was not given.
+            def lines = file("${metaDir}/nextflow.log").readLines()
+            assert !lines.any { it.contains("--no_trimming is deprecated") } :
+                "no deprecation warning expected without --no_trimming"
+        }
+    }
+
+    test("--skip_trimming true with a primer set aborts naming both") {
+        // COVERAGE: [S139], [S20]
+        tag "ci"
+        when {
+            params {
+                forward_primer = "CCAGCASCYGCGGTAATTCC"
+                reverse_primer = ""
+                skip_trimming  = true
+                fastq_folder   = "${projectDir}/tests/data"
+                fastq_pattern  = "/paired_merge_ok_{1,2}.fastq.gz"
+                outdir         = "${outputDir}/skip_trimming_primer"
+                threads        = 1
+            }
+        }
+        then {
+            assert workflow.failed
+            def msg = (workflow.stdout + workflow.stderr + workflow.errorReport).toString()
+            assert msg.contains("forward_primer") && msg.contains("--skip_trimming") :
+                "expected the error to name forward_primer and --skip_trimming, got: ${msg}"
+        }
+    }
+
+    test("--no_trimming still works and logs a deprecation warning") {
+        // COVERAGE: [S139], [S134]
+        tag "ci"
+        when {
+            params {
+                forward_primer = ""
+                reverse_primer = ""
+                no_trimming    = true
+                fastq_folder   = "${projectDir}/tests/data"
+                fastq_pattern  = "/paired_merge_ok_{1,2}.fastq.gz"
+                outdir         = "${outputDir}/no_trimming_deprecated"
+                threads        = 1
+            }
+        }
+        then {
+            assert workflow.success
+            def out = workflow.trace.tasks().collect { it.name }.toString()
+            assert !out.contains("trim_primers") :
+                "trim_primers should not run with --no_trimming, got: ${out}"
+            // nf-test runs nextflow -quiet: log.warn lines reach
+            // nextflow.log only, as "WARN  nextflow.Nextflow - <message>"
+            def lines = file("${metaDir}/nextflow.log").readLines()
+            def marker = "WARN  nextflow.Nextflow - "
+            def warnings = lines.findAll { it.contains(marker) }
+                .collect { it.substring(it.indexOf(marker) + marker.size()) }
+            assert warnings.count { it == "--no_trimming is deprecated, use --skip_trimming" } == 1 :
+                "expected one deprecation warning, got: ${warnings}"
+        }
+    }
+
+    test("--no_trimming and --skip_trimming with different values abort") {
+        // COVERAGE: [S139]
+        tag "ci"
+        when {
+            params {
+                forward_primer = ""
+                reverse_primer = ""
+                no_trimming    = true
+                skip_trimming  = false
+                fastq_folder   = "${projectDir}/tests/data"
+                fastq_pattern  = "/paired_merge_ok_{1,2}.fastq.gz"
+                outdir         = "${outputDir}/trimming_conflict"
+                threads        = 1
+            }
+        }
+        then {
+            assert workflow.failed
+            assert workflow.trace.tasks().size() == 0 :
+                "no task should run, got: ${workflow.trace.tasks()*.name}"
+            def msg = (workflow.stdout + workflow.stderr + workflow.errorReport).toString()
+            assert msg.contains("--no_trimming") && msg.contains("--skip_trimming") :
+                "expected the error to name both flags, got: ${msg}"
+        }
+    }
 }

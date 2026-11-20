@@ -1,0 +1,28 @@
+nextflow_process {
+
+    name "skip_mumu_log"
+    script "modules/local/part_b/skip_mumu_log.nf"
+    process "skip_mumu_log"
+
+    test("writes the one-line notice as the post-clustering curation log") {
+        // COVERAGE: [S137], [S45]
+        // [S137] (D26): with --skip_mumu, run_mumu does not run, so this
+        // process writes <basename>_post_clustering_curation.log with a
+        // single notice line, and [S45] still lists six step logs.
+        tag "ci"
+        when {
+            process {
+                """
+                input[0] = "proj_2_samples"
+                """
+            }
+        }
+        then {
+            assert process.success
+            def log = process.out.log.get(0)
+            assert log.endsWith("proj_2_samples_post_clustering_curation.log") :
+                "unexpected log name: ${log}"
+            assert path(log).readLines() == ["mumu skipped (--skip_mumu)"]
+        }
+    }
+}

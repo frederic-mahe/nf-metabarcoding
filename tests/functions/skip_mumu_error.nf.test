@@ -1,0 +1,87 @@
+nextflow_function {
+
+    name "skip_mumu_error"
+    script "modules/local/functions.nf"
+    function "skip_mumu_error"
+
+    // [S138] (D26): --similar_id, --similar_query_cov and
+    // --similar_maxhits only tune the mumu match list; with --skip_mumu
+    // a non-default value would silently do nothing, so the run stops.
+    // The function returns null or the error message. The startup
+    // abort is covered in tests/main.nf.test.
+
+    test("no error when --skip_mumu is off, whatever the knobs") {
+        // COVERAGE: [S138]
+        tag "ci"
+        when { function { """
+            input[0] = false
+            input[1] = [similar_id: 0.9, similar_query_cov: 0.5, similar_maxhits: 3]
+        """ } }
+        then {
+            assert function.success
+            assert function.result == null
+        }
+    }
+
+    test("no error with --skip_mumu and default knobs") {
+        // COVERAGE: [S138]
+        tag "ci"
+        when { function { """
+            input[0] = true
+            input[1] = [similar_id: 0.84, similar_query_cov: 0.9, similar_maxhits: 10]
+        """ } }
+        then {
+            assert function.success
+            assert function.result == null
+        }
+    }
+
+    test("values are compared as numbers") {
+        // COVERAGE: [S138]
+        tag "ci"
+        when { function { """
+            input[0] = "true"
+            input[1] = [similar_id: "0.840", similar_query_cov: 0.90, similar_maxhits: "10"]
+        """ } }
+        then {
+            assert function.success
+            assert function.result == null
+        }
+    }
+
+    test("a changed --similar_id is named, the unchanged knobs are not") {
+        // COVERAGE: [S138]
+        tag "ci"
+        when { function { """
+            input[0] = true
+            input[1] = [similar_id: 0.9, similar_query_cov: 0.9, similar_maxhits: 10]
+        """ } }
+        then {
+            assert function.success
+            def error = function.result
+            assert error != null
+            assert error.contains("--skip_mumu") && error.contains("--similar_id") :
+                "expected --skip_mumu and --similar_id named, got: ${error}"
+            assert !error.contains("--similar_query_cov") && !error.contains("--similar_maxhits") :
+                "unchanged knobs must not be named, got: ${error}"
+        }
+    }
+
+    test("every changed knob is named") {
+        // COVERAGE: [S138]
+        tag "ci"
+        when { function { """
+            input[0] = true
+            input[1] = [similar_id: 0.84, similar_query_cov: 0.8, similar_maxhits: 5]
+        """ } }
+        then {
+            assert function.success
+            def error = function.result
+            assert error != null
+            assert error.contains("--similar_query_cov") && error.contains("--similar_maxhits") :
+                "expected both changed knobs named, got: ${error}"
+            assert !error.contains("--similar_id") :
+                "--similar_id is unchanged and must not be named, got: ${error}"
+        }
+    }
+}
