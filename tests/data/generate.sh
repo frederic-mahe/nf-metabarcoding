@@ -523,6 +523,44 @@ emit_recluster_fixture() {
     printf '1\t8\t%s\t8\t1\t0\t0\n'  "${id2}" > "${dir}/rcC.stats"
 }
 
+emit_mumu_merge_fixture() {
+    # [S137]/[S140] (D26/D27): per-sample Part B inputs where mumu does
+    # merge an OTU. Two 40-nt OTUs, a parent and a child two internal
+    # substitutions away (95% identical: swarm d=1 keeps them apart and
+    # fastidious grafting, mass >= boundary 3, does not bridge them;
+    # not a substring, so [S39] keeps both). Both are present in the
+    # same two samples (100% co-occurrence) and the parent dominates
+    # each sample, so mumu folds the child into the parent: the default
+    # run emits one row, a --skip_mumu run two. Two samples also
+    # trigger the [S140] few-samples warning.
+    local -r dir="mumu_merge"
+    mkdir -p "${dir}"
+
+    local -r parent_id="4444444444444444444444444444444444444444"
+    local -r child_id="5555555555555555555555555555555555555555"
+
+    # parent = the recluster seed; child = parent with G->C at
+    # position 15 and C->G at position 26.
+    local -r parent="GATCAGTCAGTCAGGTCAGTGCATGCATGCATTAGCATCG"
+    local -r child="GATCAGTCAGTCAGCTCAGTGCATGGATGCATTAGCATCG"
+
+    local sample
+    for sample in mmA mmB ; do
+        # Per-sample .fas (vsearch "SHA1;size=N" header, --fasta_width 0).
+        printf '>%s;size=20\n%s\n>%s;size=6\n%s\n' \
+               "${parent_id}" "${parent}" "${child_id}" "${child}" \
+               > "${dir}/${sample}.fas"
+        # Per-sample .qual (extract_ee.awk "<SHA1> <ee> <length>").
+        # ee/length = 0.0001 <= max_ee 0.0002.
+        printf '%s 0.004000 40\n%s 0.004000 40\n' \
+               "${parent_id}" "${child_id}" > "${dir}/${sample}.qual"
+        # Per-sample .stats (swarm --statistics-file rows): one
+        # single-amplicon local cluster per OTU.
+        printf '1\t20\t%s\t20\t1\t0\t0\n1\t6\t%s\t6\t1\t0\t0\n' \
+               "${parent_id}" "${child_id}" > "${dir}/${sample}.stats"
+    done
+}
+
 
 emit_paired "paired_merge_ok"   "${AMPLICONS_OK[@]}"
 emit_paired "paired_merge_fail" "${AMPLICONS_LONG[@]}"
@@ -542,5 +580,6 @@ emit_compression_variants
 emit_hash_function_fixtures
 emit_large_cleaved_fixture
 emit_recluster_fixture
+emit_mumu_merge_fixture
 
 echo "Wrote fixtures to ${DATA_DIR}"

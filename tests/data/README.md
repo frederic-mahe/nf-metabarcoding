@@ -20,6 +20,7 @@ this workflow.
 | `empty_1.fastq.gz` / `empty_2.fastq.gz`                   | #10                         | empty input samples must travel through                    |
 | `unpaired_only/unpaired_sample.fastq.gz`                  | `[S21]`                     | unpaired fastq file in an isolated dir; skips merging step |
 | `miseq/SampleX_S1_L001_R{1,2}_001.fastq.gz`               | `[S11]`, `[S12]`            | MiSeq-style paired fixture (canonical pattern row 1)       |
+| `mumu_merge/mm{A,B}.{fas,qual,stats}`                      | `[S137]`, `[S140]`          | Part B input where mumu merges a child OTU; two samples    |
 
 Numbers refer to rows in [`../COVERAGE.md`](../COVERAGE.md).
 

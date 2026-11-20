@@ -1459,3 +1459,91 @@ pinned environment. `[S68]` records the versions but checks nothing.
    oldest version the workflow works with, not the pinned one.
 
 Specified as `[S136]`.
+
+
+## D26 — Skipping mumu (`--skip_mumu`), and `--skip_trimming`
+
+**Blocks:** `[S137]`, `[S138]`, `[S139]`. Related: `[S20]`, `[S40]`–`[S45]`,
+`[S56]`, `[S102]`, `[S105]`, `[S107]`.
+**Status:** `resolved` — confirmed by the developer (2026-11-18).
+
+mumu ([S43]) merges a less abundant OTU into a similar parent when the
+child co-occurs with the parent in at least `1 - --percentage` of the
+child's samples. In a mock community, or any dataset whose samples
+barely differ, almost every OTU co-occurs with every other: distinct
+strains and species then get merged, which is exactly what a mock
+study measures. With one or two samples, co-occurrence is 100% by
+construction. The only way to cancel mumu today is
+`--similar_id 1.0` (checked on a 3-OTU table: no match, table
+unchanged), but mumu and the similarity search still run, and the
+results do not record that curation was off.
+
+**Open questions:**
+
+1. Option name.
+2. What the `cloud` and `chimera` columns hold when mumu is skipped.
+3. What happens when `--similar_id`, `--similar_query_cov` or
+   `--similar_maxhits` is set together with the option.
+4. What happens to `<basename>_post_clustering_curation.log` ([S45]).
+5. What happens to the `clusters_mumu` column of
+   `<basename>_read_counts.tsv` ([S107]).
+6. Interaction with re-clustering (`--recluster_id`, [S102]).
+7. Interaction with the shadow Part B path ([S56]).
+
+**Resolution (2026-11-18, confirmed by the developer):**
+
+1. **`--skip_mumu`** (default `false`), following the nf-core
+   `skip_` convention. For consistency, `--no_trimming` becomes a
+   deprecated alias of a new **`--skip_trimming`** ([S20]): it keeps
+   working but logs a deprecation warning, and setting the two flags
+   to different values stops the run at startup.
+2. **Same as after mumu** (`cloud = "NA"`, `chimera = "N"`). The
+   workflow skips `extract_otu_fasta`, `find_similar_sequences` and
+   `run_mumu`, and hands the `trim_metadata_for_mumu` table (same
+   shape as mumu's output) straight to `rebuild_post_mumu_table`. The
+   result is exactly the table of a mumu run that merged nothing.
+   Keeping the swarm cloud sizes was rejected: it needs a separate
+   finalize step for little gain.
+3. **Abort at startup**, naming `--skip_mumu`, when one of them has a
+   non-default value (the `[S102]` rule for inert knobs).
+4. **Published, with a one-line notice** (`mumu skipped
+   (--skip_mumu)`), so the results record the choice and `[S45]`'s
+   six non-empty step logs stay six.
+5. **Kept**, with the same values as `clusters_merged` (nothing was
+   merged): the header stays stable for downstream scripts.
+6. **Allowed.** Re-clustering runs on the table after substring
+   merging, as rebuilt by `rebuild_post_mumu_table`.
+7. **Same switch**: the shadow path also skips mumu.
+
+A startup warning for runs with very few samples is recorded
+separately as `D27`.
+
+Specified as `[S137]` (wiring and output), `[S138]` (inert knobs) and
+`[S139]` (`--skip_trimming`).
+
+
+## D27 — Warning for runs with very few samples
+
+**Blocks:** `[S140]`. Related: `[S43]`, `[S134]`, `[S137]`, `D26`.
+**Status:** `resolved` — requested by the developer (2026-11-20); the
+details below were chosen during implementation and are up for
+review.
+
+With one or two samples, mumu's co-occurrence test ([S43]) is
+satisfied trivially, so mumu merges every similar OTU pair whose
+abundances allow it. Users may not know that `--skip_mumu` exists.
+
+**Resolution (2026-11-20):**
+
+1. **Warn and continue** (no abort): a one-sample or two-sample run is
+   legitimate, and the user may want mumu anyway.
+2. **Threshold:** fewer than 3 samples (the `<project>_<N>_samples`
+   count, empty samples included, [S09]).
+3. **Silent with `--skip_mumu`**, since the advice is already
+   followed.
+4. **Regular Part B path only.** The shadow samples mirror the regular
+   ones ([S04]), so a second warning would repeat the first.
+5. One console line, at most 73 characters ([S134]), with no detail
+   line in `.nextflow.log`.
+
+Specified as `[S140]`.

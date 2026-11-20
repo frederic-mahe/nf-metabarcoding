@@ -88,7 +88,7 @@ block one or more `[Sxx]` IDs live in [`DECISIONS.md`](DECISIONS.md).
        shadow samples — only the per-step logs from later stages
        (trimming, dereplicating, clustering) appear under
        `<sampleId>_notmerged_*.log`;
-    2. trim primers (when `--no_trimming` is false) and convert to
+    2. trim primers (unless `--skip_trimming` is set, [S20]) and convert to
        fasta with `vsearch --fastx_filter --fastq_maxns 0`; the
        A-padding contributes no `N`s, so the shadow path uses the
        same max-N budget as the regular path;
@@ -485,7 +485,8 @@ the latter case.
   `nextflow.config`, `[S118]`) and must be supplied via CLI or
   project config; the workflow aborts at startup with a message
   naming the missing parameter. `forward_primer` and `reverse_primer`
-  are not required when `--no_trimming` is set (see `[S20]`).
+  are not required when trimming is skipped (`--skip_trimming`, or
+  its deprecated alias `--no_trimming`; see `[S20]` / `[S139]`).
   - **Pass when:** running the workflow without `--forward_primer`
     (or `--reverse_primer`, or `--fastq_folder`) exits non-zero and
     the stderr/log identifies the missing parameter; supplying the
@@ -513,19 +514,21 @@ the latter case.
   - **Pass when:** running Part A on any sample produces all three
     data files under `<outdir>/per_sample/` and all five log files
     under `<outdir>/logs/part_a/per_sample/`, each non-empty (three logs when
-    `--no_trimming` is set: no `_trimming_forward.log` /
+    trimming is skipped, `[S20]`: no `_trimming_forward.log` /
     `_trimming_reverse.log`); no `*.log` is left in
     `<outdir>/per_sample/`.
-- `[S20]` `--no_trimming` toggle (default: `false`) skips the primer
-  trimming step. The toggle and the primer parameters are mutually
-  exclusive:
-  - when `--no_trimming` is `true`, `forward_primer` and
+- `[S20]` `--skip_trimming` toggle (default: off) skips the primer
+  trimming step. `--no_trimming` is its deprecated alias (`[S139]`);
+  in this bullet, "set" means either flag set to `true`, and error
+  messages name the flag the user set. The toggle and the primer
+  parameters are mutually exclusive:
+  - when `--skip_trimming` is `true`, `forward_primer` and
     `reverse_primer` must be empty (not set on the CLI or in the
     config). The minimum-length and max-N filters that the trimming
     step used to enforce are taken over by
     `filter_and_convert_to_fasta` (vsearch `--fastq_minlen
     <--fastq_minlen, default 32>` per `[S90]`, `--fastq_maxns 0`).
-  - when `--no_trimming` is `false` (the default),
+  - when `--skip_trimming` is `false` (the default),
     `forward_primer` and `reverse_primer` are required (see
     `[S18]`).
   - **Pass when:** (a) running with `--no_trimming true` and empty
@@ -533,6 +536,30 @@ the latter case.
     (b) running with `--no_trimming true` together with a non-empty
     `forward_primer` or `reverse_primer` exits non-zero and the
     error names the conflicting parameter.
+- `[S139]` `--skip_trimming` replaces `--no_trimming` (`D26`).
+  Both are declared `null` in `nextflow.config` (no value given);
+  trimming is skipped when either is `true`. `--no_trimming` stays
+  valid but is deprecated: when it is given (any value),
+  `validate_params()` logs the warning
+  `--no_trimming is deprecated, use --skip_trimming` (`[S134]`). When
+  both flags are given with different values, the run stops at
+  startup and the error names both flags. The helper
+  `trimming_switch(no_trimming, skip_trimming)` in
+  `modules/local/functions.nf` holds the rule: it returns
+  `[skip: <boolean>, flag: <'--skip_trimming' or '--no_trimming'>,
+  error: <null or message>]`, where `flag` names the flag the user
+  set (`--skip_trimming` when both or neither are given).
+  - **Pass when:** `trimming_switch` returns `skip == false` and
+    `flag == '--skip_trimming'` for `(null, null)`, `skip == true`
+    for `(true, null)`, `(null, true)`, `(true, true)` and the string
+    form `'true'`, `flag == '--no_trimming'` for `(true, null)`, and
+    an error naming both flags for `(true, false)` and `(false,
+    true)`; a run with `--skip_trimming true` and empty primers runs
+    no `trim_primers` task; a run with `--skip_trimming true` and a
+    primer stops, naming the primer and `--skip_trimming`; a run with
+    `--no_trimming true` logs the deprecation warning; a run with
+    `--no_trimming true --skip_trimming false` stops at startup
+    naming both flags.
 - `[S88]` `trim_primers` passes `--error-rate <--primer_error_rate>`
   to both cutadapt passes (default `0.1`, cutadapt's own default).
   Validated as a real in `[0, 1]` by the schema. Only consulted when
@@ -1126,7 +1153,8 @@ the latter case.
       `search_for_terminal_gaps` + `merge_substring_otus`
       (`[S38]`, `[S39]`)
     - `<basename>_post_clustering_curation.log` — `run_mumu`'s
-      `--log` output (`[S43]`)
+      `--log` output (`[S43]`), or the one-line notice
+      `mumu skipped (--skip_mumu)` when mumu is skipped (`[S137]`)
   - **Pass when:** running Part B on the documented fixture
     publishes the six step logs above into
     `<outdir>/logs/part_b/` ([S71]/D16); each file is
@@ -1148,6 +1176,76 @@ the latter case.
     `.OTU.filtered.cleaved.table`, `.nosubstringOTUs.table`,
     `_raw_mumu.table`, or `.mumu.table` files are present in the
     output.
+
+
+### Skipping mumu (`--skip_mumu`)
+
+mumu ([S43]) merges OTUs by co-occurrence. In a mock community, or
+any dataset whose samples barely differ, nearly every OTU co-occurs
+with every other, and mumu merges distinct strains or species. See
+`D26` and `D27`.
+
+- `[S137]` `--skip_mumu` (boolean, default `false`) skips mumu on both
+  Part B paths (regular and shadow, [S56]). When set, `part_B` and
+  `part_B_shadow` schedule no `extract_otu_fasta`,
+  `find_similar_sequences` or `run_mumu` task; the
+  `trim_metadata_for_mumu` table ([S41], same shape as mumu's output)
+  goes straight to `rebuild_post_mumu_table` ([S44]). The published
+  `<basename>_table.tsv` is therefore the table of a mumu run that
+  merged nothing: every OTU left by substring merging ([S39]) is
+  kept, renumbered `1..N`, with `cloud = "NA"`, `chimera = "N"` and
+  the size=0 → 1 hotfix. The `[S40]` post-mumu fasta (`_table.fas`)
+  is still extracted. A process `skip_mumu_log` publishes
+  `<basename>_post_clustering_curation.log` to `logs/part_b/` holding
+  the single line `mumu skipped (--skip_mumu)`, so `[S45]` still
+  lists six non-empty step logs. In `<basename>_read_counts.tsv`
+  ([S107]) the `clusters_mumu` column stays, with the same values as
+  `clusters_merged`. `--recluster_id` ([S102]) is allowed with
+  `--skip_mumu`: re-clustering runs on the rebuilt table.
+  - **Pass when:** on the `tests/data/mumu_merge` fixture (two
+    similar OTUs present in the same two samples), a default Part B
+    run publishes a one-row table (mumu merges the child); the same
+    run with `--skip_mumu` publishes a two-row table whose `cloud`
+    column is `NA` and `chimera` column `N`, runs no
+    `extract_otu_fasta`, `find_similar_sequences` or `run_mumu` task,
+    publishes `<basename>_post_clustering_curation.log` holding
+    `mumu skipped (--skip_mumu)`, and publishes a
+    `<basename>_read_counts.tsv` whose `clusters_mumu` column equals
+    `clusters_merged`; the `skip_mumu_log` process test publishes the
+    notice under the given basename.
+- `[S138]` `--similar_id`, `--similar_query_cov` and
+  `--similar_maxhits` ([S42]) have no effect when mumu is skipped. If
+  `--skip_mumu` is set and one of them differs from its default
+  (`0.84`, `0.9`, `10`), the run stops at startup; the error names
+  `--skip_mumu` and the parameters concerned. The pure function
+  `skip_mumu_error(skip_mumu, similar)` in
+  `modules/local/functions.nf` returns `null` or that message;
+  `similar` is a `[similar_id:, similar_query_cov:, similar_maxhits:]`
+  map. Values are compared as numbers (`0.840` equals `0.84`).
+  - **Pass when:** `skip_mumu_error` returns `null` when `--skip_mumu`
+    is off (whatever the knobs) and when it is on with default
+    values (including `0.840`); it returns a message naming
+    `--skip_mumu` and `--similar_id` (and only the changed knobs) when
+    `--similar_id` differs; a Part B run with `--skip_mumu` and
+    `--similar_id 0.9` fails before any task runs, naming
+    `--skip_mumu`.
+- `[S140]` a Part B run with fewer than 3 samples (the `N` of the
+  `<project>_<N>_samples` basename, empty samples included, [S09])
+  logs one console warning suggesting `--skip_mumu` (`D27`), unless
+  `--skip_mumu` is set. The run continues. Only the regular Part B
+  path warns (shadow samples mirror the regular ones, [S04]). The
+  pure function `few_samples_warning(n_samples, skip_mumu)` in
+  `modules/local/functions.nf` returns `null` or the line
+  `only <n> sample(s): mumu may merge distinct OTUs, see --skip_mumu`
+  (`sample` for 1, `samples` for 2), at most 73 characters
+  ([S134]); `part_B` logs it with `log.warn`.
+  - **Pass when:** `few_samples_warning` returns the singular line for
+    1, the plural line for 2, `null` for 3 and more, and `null` for 1
+    and 2 when `skip_mumu` is `true`; every line fits 73 characters; a
+    Part B run on the two-sample `tests/data/mumu_merge` fixture logs
+    the warning exactly once, the same run with `--skip_mumu` logs no
+    such warning, and a run on the three-sample `tests/data/recluster`
+    fixture logs no such warning.
 
 
 ### Optional post-mumu re-clustering (divergent markers)
@@ -1260,6 +1358,8 @@ locked decisions D-a…D-d.
     - `clusters_kept` / `clusters_merged` / `clusters_mumu` — the number
       of clusters the sample appears in (cells `> 0`) after the filter
       ([S35]), after substring-merging ([S39]), and after mumu ([S44]);
+      with `--skip_mumu` ([S137]), `clusters_mumu` equals
+      `clusters_merged`;
     - `clusters_recluster` — appended **only** when the optional
       re-clustering pass runs (`--recluster_id`, [S105]): the same count
       on the reclustered table. Absent otherwise.
