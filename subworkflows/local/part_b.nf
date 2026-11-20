@@ -28,7 +28,8 @@ include { recluster_search }                               from '../../modules/l
 include { recluster_merge }                                from '../../modules/local/part_b/recluster_merge.nf'
 include { extract_recluster_fasta }                        from '../../modules/local/part_b/extract_recluster_fasta.nf'
 include { summarize_part_b_read_counts }                   from '../../modules/local/part_b/summarize_part_b_read_counts.nf'
-include { hash_id_length; empty_table_warning }            from '../../modules/local/functions.nf'
+include { skip_mumu_log }                                  from '../../modules/local/part_b/skip_mumu_log.nf'
+include { hash_id_length; empty_table_warning; coerce_bool } from '../../modules/local/functions.nf'
 
 
 def report_empty_table(filter_log, label) {
@@ -131,11 +132,21 @@ workflow part_B {
     )
 
     // [S40]–[S44]: mumu (ex-lulu) post-clustering filter pass.
-    extract_otu_fasta(merge_substring_otus.out.table)
     trim_metadata_for_mumu(merge_substring_otus.out.table)
-    find_similar_sequences(extract_otu_fasta.out.fasta)
-    run_mumu(trim_metadata_for_mumu.out.table, find_similar_sequences.out.matches, basename)
-    rebuild_post_mumu_table(run_mumu.out.table, merge_substring_otus.out.table, basename)
+    def curated_table
+    if ( coerce_bool(params.skip_mumu) ) {
+        // [S137] (D26): no mumu. The trimmed table has the shape of
+        // mumu's output, so rebuilding it gives the table of a mumu run
+        // that merged nothing; skip_mumu_log writes the curation log.
+        skip_mumu_log(basename)
+        curated_table = trim_metadata_for_mumu.out.table
+    } else {
+        extract_otu_fasta(merge_substring_otus.out.table)
+        find_similar_sequences(extract_otu_fasta.out.fasta)
+        run_mumu(trim_metadata_for_mumu.out.table, find_similar_sequences.out.matches, basename)
+        curated_table = run_mumu.out.table
+    }
+    rebuild_post_mumu_table(curated_table, merge_substring_otus.out.table, basename)
     extract_mumu_fasta(rebuild_post_mumu_table.out.table)
 
     // [S102]–[S105]/D20: optional, terminal coarse re-clustering. Gated
@@ -260,11 +271,19 @@ workflow part_B_shadow {
         basename,
     )
 
-    extract_otu_fasta(merge_substring_otus.out.table)
     trim_metadata_for_mumu(merge_substring_otus.out.table)
-    find_similar_sequences(extract_otu_fasta.out.fasta)
-    run_mumu(trim_metadata_for_mumu.out.table, find_similar_sequences.out.matches, basename)
-    rebuild_post_mumu_table(run_mumu.out.table, merge_substring_otus.out.table, basename)
+    // [S137] (D26): --skip_mumu applies to the shadow path too.
+    def curated_table
+    if ( coerce_bool(params.skip_mumu) ) {
+        skip_mumu_log(basename)
+        curated_table = trim_metadata_for_mumu.out.table
+    } else {
+        extract_otu_fasta(merge_substring_otus.out.table)
+        find_similar_sequences(extract_otu_fasta.out.fasta)
+        run_mumu(trim_metadata_for_mumu.out.table, find_similar_sequences.out.matches, basename)
+        curated_table = run_mumu.out.table
+    }
+    rebuild_post_mumu_table(curated_table, merge_substring_otus.out.table, basename)
     extract_mumu_fasta(rebuild_post_mumu_table.out.table)
 
     // [S105]/D20: the re-clustering gate is symmetric with the regular
