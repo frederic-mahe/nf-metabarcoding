@@ -3557,4 +3557,79 @@ nextflow_pipeline {
                 "expected the error to name both flags, got: ${msg}"
         }
     }
+
+
+    test("a two-sample Part B run warns once and suggests --skip_mumu") {
+        // COVERAGE: [S140], [S134]
+        tag "ci"
+        when {
+            params {
+                project_name = "fewwarn"
+                outdir       = "${outputDir}/fewwarn"
+                fasta_folder = "${projectDir}/tests/data/mumu_merge"
+                threads      = 1
+            }
+        }
+        then {
+            assert workflow.success
+            // nf-test runs nextflow -quiet: log.warn lines reach
+            // nextflow.log only, as "WARN  nextflow.Nextflow - <message>"
+            def lines = file("${metaDir}/nextflow.log").readLines()
+            def marker = "WARN  nextflow.Nextflow - "
+            def warnings = lines.findAll { it.contains(marker) }
+                .collect { it.substring(it.indexOf(marker) + marker.size()) }
+            def few = warnings.findAll { it.contains("see --skip_mumu") }
+            assert few == ["only 2 samples: mumu may merge distinct OTUs, see --skip_mumu"] :
+                "expected one few-samples warning, got: ${warnings}"
+        }
+    }
+
+    test("a two-sample Part B run with --skip_mumu does not warn") {
+        // COVERAGE: [S140], [S134]
+        tag "ci"
+        when {
+            params {
+                project_name = "fewskip"
+                outdir       = "${outputDir}/fewskip"
+                fasta_folder = "${projectDir}/tests/data/mumu_merge"
+                skip_mumu    = true
+                threads      = 1
+            }
+        }
+        then {
+            assert workflow.success
+            // nf-test runs nextflow -quiet: log.warn lines reach
+            // nextflow.log only, as "WARN  nextflow.Nextflow - <message>"
+            def lines = file("${metaDir}/nextflow.log").readLines()
+            def marker = "WARN  nextflow.Nextflow - "
+            def warnings = lines.findAll { it.contains(marker) }
+                .collect { it.substring(it.indexOf(marker) + marker.size()) }
+            def few = warnings.findAll { it.contains("see --skip_mumu") }
+            assert few.isEmpty() : "no few-samples warning expected with --skip_mumu, got: ${warnings}"
+        }
+    }
+
+    test("a three-sample Part B run does not warn about few samples") {
+        // COVERAGE: [S140], [S134]
+        tag "ci"
+        when {
+            params {
+                project_name = "fewthree"
+                outdir       = "${outputDir}/fewthree"
+                fasta_folder = "${projectDir}/tests/data/recluster"
+                threads      = 1
+            }
+        }
+        then {
+            assert workflow.success
+            // nf-test runs nextflow -quiet: log.warn lines reach
+            // nextflow.log only, as "WARN  nextflow.Nextflow - <message>"
+            def lines = file("${metaDir}/nextflow.log").readLines()
+            def marker = "WARN  nextflow.Nextflow - "
+            def warnings = lines.findAll { it.contains(marker) }
+                .collect { it.substring(it.indexOf(marker) + marker.size()) }
+            def few = warnings.findAll { it.contains("see --skip_mumu") }
+            assert few.isEmpty() : "no few-samples warning expected with 3 samples, got: ${warnings}"
+        }
+    }
 }
