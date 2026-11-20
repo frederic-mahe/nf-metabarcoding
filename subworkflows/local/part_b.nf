@@ -29,7 +29,7 @@ include { recluster_merge }                                from '../../modules/l
 include { extract_recluster_fasta }                        from '../../modules/local/part_b/extract_recluster_fasta.nf'
 include { summarize_part_b_read_counts }                   from '../../modules/local/part_b/summarize_part_b_read_counts.nf'
 include { skip_mumu_log }                                  from '../../modules/local/part_b/skip_mumu_log.nf'
-include { hash_id_length; empty_table_warning; coerce_bool } from '../../modules/local/functions.nf'
+include { hash_id_length; empty_table_warning; coerce_bool; few_samples_warning } from '../../modules/local/functions.nf'
 
 
 def report_empty_table(filter_log, label) {
@@ -71,6 +71,16 @@ workflow part_B {
     // build_occurrence_table's --samples so zero columns appear.
     def sample_ids = fasta_list.map { files ->
         files.collect { it.baseName }.toSorted().join(",")
+    }
+
+    // [S140] (D27): with fewer than 3 samples, suggest --skip_mumu.
+    // Regular path only: the shadow samples mirror the regular ones.
+    fasta_list.subscribe { files ->
+        def warning
+        warning = few_samples_warning(files.size(), params.skip_mumu)
+        if ( warning ) {
+            log.warn(warning)
+        }
     }
 
     build_expected_error_file(qual_list, basename, hash_id_length())
