@@ -107,6 +107,55 @@ def coerce_bool(value) {
 }
 
 
+def trimming_switch(no_trimming, skip_trimming) {
+    // [S139] (D26): --skip_trimming replaces --no_trimming, which stays
+    // valid as a deprecated alias. Both default to null, so "given" and
+    // "given as false" can be told apart. Returns [skip:, flag:, error:]:
+    // whether trimming is skipped (either flag true), the flag to name
+    // in error messages (the one the user set; --skip_trimming when both
+    // or neither are given), and an error when both flags are given with
+    // different values. Pure (no params access) so it is unit-testable.
+    def no_given = ( no_trimming != null )
+    def skip_given = ( skip_trimming != null )
+    def no_value
+    no_value = coerce_bool(no_trimming)
+    def skip_value
+    skip_value = coerce_bool(skip_trimming)
+    def error = null
+    if ( no_given && skip_given && no_value != skip_value ) {
+        error = ("--no_trimming ${no_trimming} and --skip_trimming ${skip_trimming} " +
+            "disagree; --no_trimming is deprecated, use --skip_trimming only").toString()
+    }
+    def flag = ( no_given && !skip_given ) ? '--no_trimming' : '--skip_trimming'
+    return [skip: no_value || skip_value, flag: flag, error: error]
+}
+
+
+def skip_mumu_error(skip_mumu, similar) {
+    // [S138] (D26): the three find_similar_sequences knobs ([S42]) only
+    // build mumu's match list. With --skip_mumu they have no effect, so a
+    // non-default value is rejected rather than silently ignored (the
+    // [S102] rule). Returns null or the error message naming --skip_mumu
+    // and the changed knobs. Values are compared as numbers (0.840 ==
+    // 0.84). The defaults mirror nextflow.config's params block.
+    if ( !coerce_bool(skip_mumu) ) {
+        return null
+    }
+    def defaults = [similar_id: '0.84', similar_query_cov: '0.9', similar_maxhits: '10']
+    def changed
+    changed = defaults
+        .findAll { name, value -> new BigDecimal(similar[name].toString()) != new BigDecimal(value) }
+        .collect { name, _value -> "--${name} ${similar[name]}" }
+    if ( !changed ) {
+        return null
+    }
+    return ("--skip_mumu skips mumu and its similarity search, so " +
+        "${changed.join(', ')} would have no effect: leave " +
+        "${changed.size() == 1 ? 'it' : 'them'} at the default, or drop " +
+        "--skip_mumu").toString()
+}
+
+
 def effective_outdir(outdir, results_folder) {
     // [S71]: resolve the output root. Precedence: --outdir, then the
     // deprecated --results_folder alias, then the default 'results'.
@@ -482,6 +531,30 @@ def validate_params() {
     if ( !params.outdir && params.results_folder ) {
         // [S134]: at most 73 characters (80 columns with "WARN: ")
         log.warn("--results_folder is deprecated, use --outdir")
+    }
+
+    // [S139] (D26): --no_trimming is a deprecated alias of
+    // --skip_trimming. The two must agree when both are given; a given
+    // --no_trimming (any value) logs a deprecation warning ([S134]).
+    def trimming
+    trimming = trimming_switch(params.no_trimming, params.skip_trimming)
+    if ( trimming.error ) {
+        throw new IllegalArgumentException(trimming.error)
+    }
+    if ( params.no_trimming != null ) {
+        log.warn("--no_trimming is deprecated, use --skip_trimming")
+    }
+
+    // [S138] (D26): with --skip_mumu the similarity-search knobs have no
+    // effect; a non-default value stops the run (the [S102] rule).
+    def mumu_error
+    mumu_error = skip_mumu_error(params.skip_mumu, [
+        similar_id:        params.similar_id,
+        similar_query_cov: params.similar_query_cov,
+        similar_maxhits:   params.similar_maxhits,
+    ])
+    if ( mumu_error ) {
+        throw new IllegalArgumentException(mumu_error)
     }
 
     // [S58]/[S61]/[S65]/[S63]/[S72]: the per-value type / enum / range
