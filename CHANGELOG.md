@@ -21,6 +21,14 @@ version here must match `manifest.version` in
   missing, or reports no readable version, and suggests a conda or
   container profile. Older versions abort on quality scores above 41,
   common in Nanopore and PacBio HiFi reads (`D25`, `[S136]`).
+- `--skip_mumu` turns off the mumu post-clustering curation, for mock
+  communities and other runs where nearly every OTU is found in every
+  sample. The occurrence table keeps its format, and the curation log
+  says that mumu was skipped. `--similar_id`, `--similar_query_cov`
+  and `--similar_maxhits` must then stay at their defaults (`D26`,
+  `[S137]`, `[S138]`).
+- `--skip_trimming` skips the primer trimming step. It replaces
+  `--no_trimming` (`D26`, `[S139]`).
 
 ### Changed
 
@@ -29,6 +37,12 @@ version here must match `manifest.version` in
   at `fastq_pass/barcode09` instead of `fastq_pass/`), the discovery
   error now ends with a hint to point `--fastq_folder` at the parent
   folder (`[S128]`).
+
+### Deprecated
+
+- `--no_trimming` still works but logs a warning; use `--skip_trimming`
+  instead. Giving both flags with different values stops the run
+  (`[S139]`).
 
 ## [0.8.0] - 2026-11-04
 

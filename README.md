@@ -294,6 +294,20 @@ these settings. When the filter keeps no cluster at all, Part B prints
 `occurrence table is empty, details in .nextflow.log`, and the log
 file says how many clusters each filter rejected (`[S135]`).
 
+### Mock communities and small runs (`--skip_mumu`)
+
+After clustering, Part B runs mumu, which merges an OTU into a more
+abundant, similar OTU when the two are found in the same samples. In
+a mock community, or in any run whose samples barely differ, nearly
+every OTU is found in every sample, so mumu can merge distinct
+strains or species. With one or two samples, every pair of OTUs is
+found together. `--skip_mumu` turns mumu off: the occurrence table
+then keeps every OTU left by the earlier steps, in the same format,
+and `logs/part_b/<basename>_post_clustering_curation.log` says that
+mumu was skipped (`[S137]`). `--similar_id`, `--similar_query_cov`
+and `--similar_maxhits` only tune mumu, so the run stops if one of
+them is changed together with `--skip_mumu` (`[S138]`).
+
 ### Adding a custom pattern (`--fastq_pattern`)
 
 If your file names don't match any canonical row, supply your own
