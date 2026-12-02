@@ -61,13 +61,13 @@ workflow checked_reference {
 
     // [S141] (D28): uncompressed byte count of the reference, which
     // sizes the assignment memory under -profile slurm
-    def size = check_reference.out.size
+    def reference_bytes = check_reference.out.size
         .map { size_file -> size_file.text.trim() as long }
         .first()
 
     emit:
     reference = passed
-    size      = size
+    size      = reference_bytes
 }
 
 
