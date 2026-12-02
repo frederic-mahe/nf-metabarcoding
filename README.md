@@ -208,8 +208,8 @@ fixed layout:
 
 The `pipeline_info/` reports (`[S84]`) are Nextflow's own execution
 records. `execution_trace.txt` and `execution_report.html` list the
-requested vs observed CPU/memory and the real `peak_rss` / `realtime`
-per task — the easiest way to size `--dataset_size_gb` /
+requested vs observed CPU/memory/time and the real `peak_rss` /
+`realtime` per task — the easiest way to size `--dataset_size_gb` /
 `--reference_size_gb` (or a per-step override) when tuning the pipeline
 for a new cluster (see "Running on an HPC cluster").
 

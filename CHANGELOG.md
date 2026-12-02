@@ -32,6 +32,9 @@ version here must match `manifest.version` in
   `--skip_mumu` (`D27`, `[S140]`).
 - `--skip_trimming` skips the primer trimming step. It replaces
   `--no_trimming` (`D26`, `[S139]`).
+- `execution_trace.txt` now also records each task's requested
+  wall-time (`time` column, next to `memory`), so a task's `realtime`
+  can be compared with its limit from the trace alone (`[S84]`).
 
 ### Changed
 
