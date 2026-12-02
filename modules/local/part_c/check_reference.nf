@@ -16,6 +16,8 @@ process check_reference {
     output:
     path "${basename}_reference_check.tsv", emit: report
     path "reference_check_summary.txt",     emit: summary
+    // [S141] (D28): uncompressed byte count, sizes the assignment memory
+    path "reference_size.txt",              emit: size
 
     script:
     def majority_flag = majority ? '--majority' : ''
@@ -26,6 +28,7 @@ process check_reference {
         ${majority_flag} \\
         --report ${basename}_reference_check.tsv \\
         --summary reference_check_summary.txt \\
+        --size reference_size.txt \\
         ${reference_dataset}
     """
 
@@ -33,5 +36,6 @@ process check_reference {
     """
     printf 'line\\taccession\\tissue\\n' > ${basename}_reference_check.tsv
     echo clean > reference_check_summary.txt
+    echo 0 > reference_size.txt
     """
 }

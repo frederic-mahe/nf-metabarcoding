@@ -1,6 +1,6 @@
 #!/usr/bin/env nextflow
 
-include { normalize_path; validate_params; samplesheet_profile; check_primer_format; parse_accessions; resource_size_warnings; slurm_account_requirement_error; coerce_bool; vsearch_version_error; trimming_switch } from './modules/local/functions.nf'
+include { normalize_path; validate_params; samplesheet_profile; check_primer_format; parse_accessions; resource_size_warnings; reference_size_deprecation; slurm_account_requirement_error; coerce_bool; vsearch_version_error; trimming_switch } from './modules/local/functions.nf'
 include { fetch_accessions } from './subworkflows/local/fetch.nf'
 include { part_A } from './subworkflows/local/part_a.nf'
 include { part_B; part_B_shadow } from './subworkflows/local/part_b.nf'
@@ -388,18 +388,22 @@ workflow {
         )
         assert slurm_account_error == null : slurm_account_error
 
-        // [S79]: under -profile slurm, warn (don't abort) when the dataset /
-        // reference size hints are unset so a forgotten --dataset_size_gb
-        // surfaces here rather than as an OOM kill deep in a large run. The
-        // resource tiers only apply under slurm, so the helper is silent
-        // otherwise; `workflow.profile` is the active comma-joined profile
-        // list.
+        // [S79]: under -profile slurm, warn (don't abort) when the dataset
+        // size hint is unset so a forgotten --dataset_size_gb surfaces here
+        // rather than as an OOM kill deep in a large run. The resource
+        // tiers only apply under slurm, so the helper is silent otherwise;
+        // `workflow.profile` is the active comma-joined profile list.
         resource_size_warnings(
             workflow.profile,
             params.dataset_size_gb,
-            params.reference_size_gb,
-            (params.reference_dataset || params.reference_dataset_sintax) as boolean
         ).each { log.warn(it) }
+
+        // [S142] (D28): --reference_size_gb is deprecated but still
+        // honoured; say so once when it is set.
+        def reference_size_warning = reference_size_deprecation(params.reference_size_gb)
+        if ( reference_size_warning ) {
+            log.warn(reference_size_warning)
+        }
 
         // [S68]/[S71]: record tool versions under <outdir>/pipeline_info/ on
         // every entry point — including a Part A-only run. --outdir always

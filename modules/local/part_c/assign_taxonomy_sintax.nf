@@ -48,6 +48,9 @@ process assign_taxonomy_sintax {
     path representatives
     path reference_dataset
     val basename
+    // [S141] (D28): uncompressed size of the reference, read by the
+    // slurm profile's memory rule (conf/slurm.config)
+    val reference_bytes
 
     output:
     path "${basename}_assignments_sintax.tsv", emit: taxonomy

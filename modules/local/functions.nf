@@ -631,17 +631,18 @@ def validate_params() {
 }
 
 
-def resource_size_warnings(profile, dataset_size_gb, reference_size_gb, boolean reference_in_use) {
-    // [S79]: the slurm profile scales the memory-bound steps off
-    // --dataset_size_gb (the dataset-bound steps) and --reference_size_gb
-    // (the taxonomic-assignment steps); when those hints are unset the
-    // steps fall back to fixed defaults that can be far too small for a
-    // large run and OOM mid-pipeline. Return a startup warning per unset
-    // hint so a forgotten flag surfaces immediately instead of as a kill
-    // deep in the run. Pure (no params / no `workflow` access) so it is
+def resource_size_warnings(profile, dataset_size_gb) {
+    // [S79]: the slurm profile scales the dataset-bound steps off
+    // --dataset_size_gb; when that hint is unset the steps fall back to
+    // fixed defaults that can be far too small for a large run and OOM
+    // mid-pipeline. Return a startup warning for the unset hint so a
+    // forgotten flag surfaces immediately instead of as a kill deep in
+    // the run. Pure (no params / no `workflow` access) so it is
     // unit-testable; the entry workflow reads `workflow.profile` + params
     // and prints whatever this returns. The resource tiers only exist
-    // under `-profile slurm`, so outside it this is silent.
+    // under `-profile slurm`, so outside it this is silent. The
+    // taxonomic-assignment steps follow their reference file instead
+    // ([S141]), so D28 dropped the --reference_size_gb warning.
     def warnings = []
     if ( !profile || !profile.toString().tokenize(',').contains('slurm') ) {
         return warnings
@@ -650,10 +651,19 @@ def resource_size_warnings(profile, dataset_size_gb, reference_size_gb, boolean 
         // [S134]: at most 73 characters (80 columns with "WARN: ")
         warnings << "--dataset_size_gb unset: big datasets may run out of memory"
     }
-    if ( reference_in_use && !reference_size_gb ) {
-        warnings << "--reference_size_gb unset: big references may run out of memory"
-    }
     return warnings
+}
+
+
+def reference_size_deprecation(reference_size_gb) {
+    // [S142] (D28): --reference_size_gb is deprecated. It still
+    // overrides the memory the assignment steps compute from their
+    // reference file ([S141]); when set, return one startup warning
+    // (null otherwise). [S134]: at most 73 characters.
+    if ( !reference_size_gb ) {
+        return null
+    }
+    return "--reference_size_gb is deprecated: memory now follows the reference file"
 }
 
 
