@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # [S07]: assert the slurm-only resource/account params are ALWAYS defined,
 # including on a plain `nextflow run` with no slurm profile. main.nf reads
-# params.slurm_account (the [S92] account check) and params.dataset_size_gb
-# / params.reference_size_gb (the [S79] size warnings) unconditionally, on
-# every entry point. Those params carry their runtime defaults in the
+# params.slurm_account (the [S92] account check), params.dataset_size_gb
+# (the [S79] size warning) and params.reference_size_gb (the [S142]
+# deprecation warning) unconditionally, on every entry point. Those params carry their runtime defaults in the
 # `slurm` profile (conf/slurm.config), so unless they are also declared at
 # top level a local run trips Nextflow's "Access to undefined parameter"
 # warning for each — the same reason params.require_slurm_account is
