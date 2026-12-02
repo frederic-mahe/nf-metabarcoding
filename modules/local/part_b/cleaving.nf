@@ -1,4 +1,4 @@
-include { log_dir; coerce_bool } from '../functions.nf'
+include { log_dir; coerce_bool; samples_in_basename } from '../functions.nf'
 
 
 process cleaving {
@@ -43,6 +43,7 @@ process cleaving {
         --swarms ${swarms} \\
         --fasta ${global_fasta} \\
         --percentage ${params.percentage} \\
+        --samples ${samples_in_basename(basename)} \\
         ${fastidious_flag} \\
         2> ${basename}_cleaving.log
     """

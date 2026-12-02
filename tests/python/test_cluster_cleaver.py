@@ -187,8 +187,8 @@ PER_SAMPLE_STATS = _build_per_sample_stats()
 # Sub-cluster stats — sorted first by seed name (stable, asc), then
 # by (total_abundance, num_uniques) desc. Cluster B and C are absent
 # because no surviving sub-seed mapped into them. The ``2 32`` row
-# is cluster A's root sub-cluster (aa01 + aa03 after the orphan-style
-# father-son walk); the ``2 13 ff03`` row demonstrates the
+# is cluster A's root sub-cluster (aa01 + aa03, a plain son of aa01;
+# aa02, aa03's son, is the sub-seed); the ``2 13 ff03`` row demonstrates the
 # seed-change-after-sort path.
 EXPECTED_STATS2 = """\
 2\t40\tdd01\t20\t0\t0\t0
