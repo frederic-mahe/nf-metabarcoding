@@ -52,6 +52,17 @@ assert_line "dag → pipeline_info"      "dag.file = 'results/pipeline_info/pipe
 assert_line "trace records peak_rss" "peak_rss"
 assert_line "trace records peak_vmem" "peak_vmem"
 
+# the trace records the requested wall-time, so realtime can be compared
+# with the limit. Match `time` as a whole comma-separated field: a plain
+# substring search would also match `realtime`.
+trace_fields="$(grep -F -- "trace.fields = " <<<"${flat}" || true)"
+if grep -qE -- "[',]time[',]" <<<"${trace_fields}"; then
+    echo "OK: trace records time"
+else
+    echo "FAIL: trace records time: missing field 'time' in '${trace_fields}'"
+    fail=1
+fi
+
 if [ "${fail}" -ne 0 ]; then
     echo "execution-reports: FAILED"
     exit 1
