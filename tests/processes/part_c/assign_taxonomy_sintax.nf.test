@@ -37,6 +37,7 @@ nextflow_process {
                 input[0] = file(reps.toString())
                 input[1] = file(ref.toString())
                 input[2] = "proj_1_samples_notmerged"
+                input[3] = 1000L   // reference_bytes ([S141])
                 """
             }
         }
@@ -116,6 +117,7 @@ nextflow_process {
                 input[0] = file(reps.toString())
                 input[1] = file(ref.toString())
                 input[2] = "proj_1_samples_notmerged"
+                input[3] = 1000L   // reference_bytes ([S141])
                 """
             }
         }
@@ -150,6 +152,7 @@ nextflow_process {
                 input[0] = file(reps.toString())
                 input[1] = file(ref.toString())
                 input[2] = "proj_1_samples_notmerged"
+                input[3] = 1000L   // reference_bytes ([S141])
                 """
             }
         }
@@ -194,6 +197,7 @@ nextflow_process {
                 input[0] = file(reps.toString())
                 input[1] = file(ref.toString())
                 input[2] = "proj_1_samples_notmerged"
+                input[3] = 1000L   // reference_bytes ([S141])
                 """
             }
         }

@@ -1,0 +1,39 @@
+nextflow_process {
+
+    name "check_reference (uncompressed size)"
+    script "modules/local/part_c/check_reference.nf"
+    process "check_reference"
+
+    // [S141] (D28): check_reference also emits the uncompressed byte
+    // count of the reference, which sizes the assignment memory.
+    // Inputs: reference, grammar (stampa | sintax), parameter name for
+    // the messages, majority flag, basename of the published report.
+
+    test("a gzipped reference reports its uncompressed byte count") {
+        // COVERAGE: [S141]
+        tag "ci"
+        when {
+            process {
+                """
+                def text = '>refA;tax=d:Bacteria,p:Proteobacteria;\\nACGTACGT\\n'
+                def ref = workDir.resolve("reference.fas.gz")
+                def proc = ['gzip', '-c'].execute()
+                proc.outputStream.withStream { it << text.bytes }
+                ref.bytes = proc.inputStream.bytes
+                proc.waitFor()
+                input[0] = file(ref.toString())
+                input[1] = "sintax"
+                input[2] = "reference_dataset_sintax"
+                input[3] = false
+                input[4] = "proj"
+                """
+            }
+        }
+        then {
+            assert process.success
+            def text = '>refA;tax=d:Bacteria,p:Proteobacteria;\nACGTACGT\n'
+            assert path(process.out.size.get(0)).readLines() ==
+                [text.bytes.length.toString()]
+        }
+    }
+}

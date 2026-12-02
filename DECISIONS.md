@@ -1553,7 +1553,7 @@ Specified as `[S140]`.
 
 **Blocks:** a change to `[S79]` (and `[S07]`'s taxonomic-assignment
 tier). Related: `[S47]`, `[S49]`, `[S50]`, `[S64]`, `[S75]`, `[S114]`.
-**Status:** `open` — requested by the developer (2026-12-02).
+**Status:** `resolved` — requested by the developer (2026-12-02).
 
 Under `-profile slurm`, `assign_taxonomy_stampa` and
 `assign_taxonomy_sintax` both ask for `--reference_size_gb × 4 ×
@@ -1600,3 +1600,23 @@ Questions:
 4. **The `[S79]` startup warning** for an unset `--reference_size_gb`
    no longer has a reason to exist. Proposed: drop it; keep the
    `--dataset_size_gb` one.
+
+**Resolution (2026-12-02):** the developer chose every proposal:
+
+1. **(c)** `check_reference` counts the uncompressed bytes while it
+   reads the reference and writes them to a file; the subworkflow
+   passes the count to `assign_taxonomy_stampa` /
+   `assign_taxonomy_sintax` as a value input
+   (`val reference_bytes`), read by their slurm `memory` rule.
+2. `--reference_size_gb` is **deprecated but still honoured** for one
+   release: when set, it overrides the computed value
+   (`reference_size_gb × 4 × attempt` GB, as before) and the run logs
+   a one-line deprecation warning.
+3. Floor: **2 GB × attempt**.
+4. The `[S79]` warning for an unset `--reference_size_gb` is
+   **dropped**; `resource_size_warnings` keeps the `--dataset_size_gb`
+   warning only. The developer authorized rewriting the existing
+   `resource_size_warnings` tests and adding the new input to the
+   existing `assign_taxonomy_*` process tests.
+
+Specified as `[S79]` (amended), `[S141]` and `[S142]`.

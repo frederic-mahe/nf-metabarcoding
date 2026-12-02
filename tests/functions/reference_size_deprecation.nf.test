@@ -1,0 +1,36 @@
+nextflow_function {
+
+    name "reference_size_deprecation"
+    script "modules/local/functions.nf"
+    function "reference_size_deprecation"
+
+    // [S142] (D28): --reference_size_gb is deprecated; when set it still
+    // overrides the [S141] memory rule, and the run logs one startup
+    // warning. Input: reference_size_gb.
+
+    test("unset gives no warning") {
+        // COVERAGE: [S142]
+        tag "ci"
+        when { function { """
+            input[0] = null
+        """ } }
+        then {
+            assert function.success
+            assert function.result == null
+        }
+    }
+
+    test("set gives one warning naming the parameter, within 73 characters") {
+        // COVERAGE: [S142], [S134]
+        tag "ci"
+        when { function { """
+            input[0] = 2
+        """ } }
+        then {
+            assert function.success
+            assert function.result ==
+                "--reference_size_gb is deprecated: memory now follows the reference file"
+            assert function.result.size() <= 73
+        }
+    }
+}
