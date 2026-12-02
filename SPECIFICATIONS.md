@@ -793,12 +793,20 @@ the latter case.
   very large datasets where `--fastidious` is too memory- or
   time-expensive; the default preserves the higher recall of the
   fastidious pass.
+  The cluster holding the last sub-seed is cleaved like any other
+  (`D29`): the cleaver reads it to its end, whether more struct lines
+  follow it in that cluster, more clusters follow it, or neither. The
+  legacy `tmp/OTU_cleaver.py` dropped that cluster's split.
   - **Pass when:** golden-file characterization tests for
     `bin/cluster_cleaver.py` reproduce the byte-exact output of the
     legacy `tmp/OTU_cleaver.py` on a fixture covering: (a) a cluster
     that splits on a sub-seed, (b) a cluster that does not split,
     (c) a candidate sub-seed below the per-sample-presence threshold,
-    (d) a sort tie within a sub-cluster; an end-to-end run with
+    (d) a sort tie within a sub-cluster; the cleaver splits a cluster
+    whose sub-seed is on the last line of the struct file, and a
+    cluster with a further member after its sub-seed's line, the
+    member following its father into the sub-seed's sub-cluster
+    (`D29`); an end-to-end run with
     `--fastidious false` completes successfully and `cleaving`
     publishes `<basename>_1_representatives.fas2` (not the `_1f`
     variant).
@@ -1282,6 +1290,21 @@ with every other, and mumu merges distinct strains or species. See
   - **Pass when:** `reference_size_deprecation` returns `null` for
     `null` and the warning line, at most 73 characters, for a set
     value.
+
+- `[S143]` single-nucleotide resolution (`README`, `D29`): two
+  amplicons one substitution apart are reported as two OTUs when each
+  dominates a different sample. Global `swarm` (`d = 1`, [S32]) puts
+  them in one cluster; cleaving ([S22]) splits the less abundant one
+  off, because it is a per-sample cluster seed in enough samples
+  (`--percentage`); mumu ([S43]) keeps both, because the would-be
+  child outnumbers its parent in one sample.
+  - **Pass when:** a Part A → Part B run on two single-end samples
+    (`tests/data/single_nucleotide`), A = 10 reads and B = 4 in
+    `sample1`, A = 5 and B = 10 in `sample2`, A and B one
+    substitution apart, publishes an occurrence table with exactly two
+    OTUs: A with counts (10, 5) and B with (4, 10); the same run with
+    `--percentage 0.6` (B is a per-sample seed in 1 of 2 samples, below
+    the threshold) publishes one OTU, A, with counts (14, 15).
 
 
 ### Optional post-mumu re-clustering (divergent markers)

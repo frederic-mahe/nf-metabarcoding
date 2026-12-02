@@ -1620,3 +1620,41 @@ Questions:
    existing `assign_taxonomy_*` process tests.
 
 Specified as `[S79]` (amended), `[S141]` and `[S142]`.
+
+
+## D29 — Cluster cleaver loses the cluster of the last sub-seed
+
+**Blocks:** a change to `[S22]`; `[S143]`. Related: `[S32]`.
+**Status:** `resolved` — found while writing `[S143]`, fix requested
+by the developer (2026-12-02).
+
+`bin/cluster_cleaver.py` (`struct_parse`) stops reading the struct
+file as soon as it has met every sub-seed: on the line after the last
+one, it checks `number_of_seeds == 0` and breaks **before** the
+current cluster is saved. A cluster is saved only when the next
+cluster starts. So the cluster holding the last sub-seed (in struct
+order) is cleaved only if that sub-seed is its last struct line and
+another cluster follows; a cluster at the end of the file is never
+saved. In practice, a run usually loses one cleaved cluster: its
+sub-seed stays merged into the global seed.
+
+Reproduction (2026-12-02): two single-end samples, amplicons A and B
+one substitution apart, A dominant in sample 1 and B in sample 2.
+`swarm` puts both in one global cluster, the cleaver selects B (a
+per-sample seed in 1 of 2 samples), and the occurrence table still
+has one OTU. With one unrelated cluster appended to the struct file,
+the split appears.
+
+The legacy `OTU_cleaver.py` behaves the same way, and `[S22]` asks for
+its byte-exact output. The golden fixture of
+`tests/python/test_cluster_cleaver.py` avoids the bug on purpose
+(clusters Z and W).
+
+**Resolution (2026-12-02):** fix it. `struct_parse` saves the current
+cluster before it stops reading, and saves the last cluster at the end
+of the file. It stops only at a cluster transition once every sub-seed
+has been met, so the cluster of the last sub-seed is read to its end.
+`[S22]` keeps the legacy output for every input the legacy handled
+correctly (the golden fixture), and adds the two cases above.
+`[S143]` pins the end-to-end consequence.
+

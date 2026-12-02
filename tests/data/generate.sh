@@ -562,6 +562,38 @@ emit_mumu_merge_fixture() {
 }
 
 
+emit_single_nucleotide_fixture() {
+    # [S143] (D29): two single-end samples holding two full-length
+    # amplicons one substitution apart (A > G at body position 30). A
+    # dominates sample1 (10 reads vs 4), B dominates sample2 (10 vs 5).
+    # Global swarm puts B in A's cluster (A: 15 reads, B: 14); B is the
+    # per-sample seed of sample2, so cleaving splits it off; mumu keeps
+    # it, B outnumbering A in sample2.
+    local -r dir="single_nucleotide"
+    mkdir -p "${dir}"
+    local -r body_b="${BODY1:0:29}G${BODY1:30}"
+    local -r amplicon_a="${FORWARD_PRIMER}${BODY1}${REVERSE_PRIMER_RC}"
+    local -r amplicon_b="${FORWARD_PRIMER}${body_b}${REVERSE_PRIMER_RC}"
+
+    write_sample() {
+        local -r out="${dir}/${1}.fastq"
+        local -r reads_a="${2}"
+        local -r reads_b="${3}"
+        : > "${out}"
+        local i
+        for i in $(seq 1 "${reads_a}"); do
+            write_record "${out}" "a_${i}" "${amplicon_a}"
+        done
+        for i in $(seq 1 "${reads_b}"); do
+            write_record "${out}" "b_${i}" "${amplicon_b}"
+        done
+        gzip --force "${out}"
+    }
+
+    write_sample "sample1" 10 4
+    write_sample "sample2" 5 10
+}
+
 emit_paired "paired_merge_ok"   "${AMPLICONS_OK[@]}"
 emit_paired "paired_merge_fail" "${AMPLICONS_LONG[@]}"
 emit_highqual_pair
@@ -581,5 +613,6 @@ emit_hash_function_fixtures
 emit_large_cleaved_fixture
 emit_recluster_fixture
 emit_mumu_merge_fixture
+emit_single_nucleotide_fixture
 
 echo "Wrote fixtures to ${DATA_DIR}"

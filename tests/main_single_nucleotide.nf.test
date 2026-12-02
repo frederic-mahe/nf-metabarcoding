@@ -1,0 +1,71 @@
+nextflow_pipeline {
+
+    name "nf-metabarcoding: single-nucleotide resolution"
+    script "main.nf"
+
+    // [S143] (D29): tests/data/single_nucleotide holds two single-end
+    // samples with amplicons A and B one substitution apart (body
+    // position 30, A > G). sample1: A x 10, B x 4; sample2: A x 5,
+    // B x 10. Global swarm groups them; cleaving splits B off because
+    // it is sample2's per-sample seed (1 of 2 samples, above the default
+    // 0.05 x 2 threshold); mumu keeps B, which outnumbers A in sample2.
+
+    test("two amplicons one substitution apart give two OTUs") {
+        // COVERAGE: [S143]
+        tag "ci"
+        when {
+            params {
+                forward_primer = "CCAGCASCYGCGGTAATTCC"
+                reverse_primer = "ACTTTCGTTCTTGATYRA"
+                fastq_folder   = "${projectDir}/tests/data/single_nucleotide"
+                project_name   = "snp"
+                outdir         = "${outputDir}/snp_default"
+                threads        = 1
+            }
+        }
+        then {
+            assert workflow.success
+            def rows = file("${outputDir}/snp_default/occurrence_table/snp_2_samples_table.tsv")
+                .readLines()*.split("\t")
+            def header = rows[0].toList()
+            def counts = rows.drop(1).collectEntries { row ->
+                [(row[header.indexOf("sequence")]):
+                    [row[header.indexOf("sample1")], row[header.indexOf("sample2")]]]
+            }
+            def a = "GATCAGATACCGTCGTAGTCTTAACCATAAACTATGCCGACTAGGGATCGGGCGATGTTA"
+            def b = "GATCAGATACCGTCGTAGTCTTAACCATAGACTATGCCGACTAGGGATCGGGCGATGTTA"
+            assert counts == [(a): ["10", "5"], (b): ["4", "10"]]
+        }
+    }
+
+    test("with --percentage 0.6 the two amplicons stay in one OTU") {
+        // COVERAGE: [S143]
+        // Control: B is a per-sample seed in 1 of 2 samples, below the
+        // 0.6 x 2 threshold, so cleaving leaves the global cluster whole
+        // and the separation above is cleaving's doing.
+        tag "ci"
+        when {
+            params {
+                forward_primer = "CCAGCASCYGCGGTAATTCC"
+                reverse_primer = "ACTTTCGTTCTTGATYRA"
+                fastq_folder   = "${projectDir}/tests/data/single_nucleotide"
+                project_name   = "snp"
+                outdir         = "${outputDir}/snp_control"
+                threads        = 1
+                percentage     = 0.6
+            }
+        }
+        then {
+            assert workflow.success
+            def rows = file("${outputDir}/snp_control/occurrence_table/snp_2_samples_table.tsv")
+                .readLines()*.split("\t")
+            def header = rows[0].toList()
+            def counts = rows.drop(1).collectEntries { row ->
+                [(row[header.indexOf("sequence")]):
+                    [row[header.indexOf("sample1")], row[header.indexOf("sample2")]]]
+            }
+            def a = "GATCAGATACCGTCGTAGTCTTAACCATAAACTATGCCGACTAGGGATCGGGCGATGTTA"
+            assert counts == [(a): ["14", "15"]]
+        }
+    }
+}
