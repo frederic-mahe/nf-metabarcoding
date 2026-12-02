@@ -92,6 +92,8 @@ coverage gate (`bash tests/coverage-gate.sh`) checks that every
 | `[S137]`| `--skip_mumu` skips `extract_otu_fasta` / `find_similar_sequences` / `run_mumu` on both Part B paths; trimmed table → `rebuild_post_mumu_table`; `skip_mumu_log` notice as `_post_clustering_curation.log`; `clusters_mumu` = `clusters_merged`; recluster allowed | `tests/processes/part_b/skip_mumu_log.nf.test`, `tests/main.nf.test` | done | D26 |
 | `[S138]`| non-default `--similar_id` / `--similar_query_cov` / `--similar_maxhits` with `--skip_mumu` stop the run at startup (`skip_mumu_error()`) | `tests/functions/skip_mumu_error.nf.test`, `tests/main.nf.test` | done | D26 |
 | `[S140]`| fewer than 3 samples → one `log.warn` suggesting `--skip_mumu` (regular Part B path only, silent with `--skip_mumu`; `few_samples_warning()`) | `tests/functions/few_samples_warning.nf.test`, `tests/main.nf.test` | done | D27 |
+| `[S141]`| slurm memory of `assign_taxonomy_stampa` / `assign_taxonomy_sintax` = max(4 × uncompressed reference bytes, 2 GiB) × attempt (bytes from `check_reference.py --size`); `--reference_size_gb` overrides | `tests/python/test_check_reference_size.py`, `tests/processes/part_c/check_reference_size.nf.test`, `tests/processes/part_c/reference_memory.nf.test` | done | D28 |
+| `[S142]`| `--reference_size_gb` deprecated, still honoured; one startup warning when set (`reference_size_deprecation()`) | `tests/functions/reference_size_deprecation.nf.test` | done | D28 |
 | `[S47]`| Part C requires `--reference_dataset` (no default)                                   | `tests/main.nf.test`                            | done    | —          |
 | `[S48]`| Part C accepts an occurrence table (`--occurrence_table`, join → `_table_assigned.tsv`) or a representatives fasta (`--representatives_fasta`, no join → standalone `_taxonomy_<method>.tsv`); the two are mutually exclusive and fasta input rejects `--majority_assignment` | `tests/processes/part_c/extract_fasta_sequences_from_occurrence_table.nf.test`, `tests/subworkflows/part_c.nf.test`, `tests/main.nf.test` | done   | —        |
 | `[S49]`| Part C stampa primary path — splitFasta + per-chunk `vsearch --usearch_global` + `bin/stampa_merge.py` + gather (`collectFile`) + `sort_taxonomy` (`LC_ALL=C sort -k2,2nr -k1,1d`); published `<basename>_taxonomy_stampa.tsv` carries a header row; per-chunk `vsearch.log` gathered into a published `logs/part_c/<basename>_taxonomy.log` | `tests/processes/part_c/assign_taxonomy_stampa.nf.test`, `tests/processes/part_c/sort_taxonomy.nf.test`, `tests/subworkflows/part_c.nf.test`, `tests/main.nf.test`, `tests/python/test_stampa_merge.py` | done | — |
@@ -140,7 +142,7 @@ coverage gate (`bash tests/coverage-gate.sh`) checks that every
 | `[S110]`| `main.nf` compiles on Nextflow 25.10.x and latest stable (26.10+ strict parser: no `return` in a workflow body); mode dispatch is an if/else chain | `tests/check-compile.sh` (CI `config-checks` matrix) | done | — |
 | `[S118]`| every `params.<name>` the workflow reads is declared in `nextflow.config` (`null` when it has no default): no `Access to undefined parameter` warning, e.g. `fastq_folder` in Part C standalone | `tests/python/test_params_declared.py`, `tests/main_undefined_params.nf.test` | done | — |
 | `[S78]`| `--recover_unmerged` (default false) gates the whole shadow path ([S04]); off by default produces no `_notmerged` artefacts / no `part_B_shadow` | `tests/main.nf.test` | done | — |
-| `[S79]`| slurm runs warn at startup when `--dataset_size_gb` / `--reference_size_gb` are unset (fixed-fallback memory may OOM large runs); silent off-slurm | `tests/functions/resource_size_warnings.nf.test` | done | — |
+| `[S79]`| slurm runs warn at startup when `--dataset_size_gb` is unset (fixed-fallback memory may OOM large runs); silent off-slurm; the `--reference_size_gb` warning was dropped (D28) | `tests/functions/resource_size_warnings.nf.test` | done | D28 |
 | `[S70]`| `--input` samplesheet (fastq / fasta profiles): structural validation in `bin/parse_samplesheet.py`; folder-scan fallback, mutually exclusive | `tests/python/test_parse_samplesheet.py`, `tests/main.nf.test` | done | — |
 | `[S95]`| reject any samplesheet cell containing a raw TAB / newline / CR (would corrupt the normalized TSV); aborts naming row + column | `tests/python/test_samplesheet_delimiters.py` | done | — |
 | `[S71]`| `--outdir` single output root (data → `per_sample`/`occurrence_table`, logs → `logs/part_{a,b,c}`, `pipeline_info`); `--results_folder` deprecated alias; `--fastq_folder` input-only | `tests/functions/effective_outdir.nf.test`, `tests/main.nf.test` | done | D15, D16 |
@@ -216,12 +218,12 @@ coverage gate (`bash tests/coverage-gate.sh`) checks that every
 | `summarize_part_b_read_counts`  | `tests/processes/part_b/summarize_part_b_read_counts.nf.test` | S107        | done   |
 | `skip_mumu_log`                 | `tests/processes/part_b/skip_mumu_log.nf.test`                | S137         | done   |
 | `extract_fasta_sequences_from_occurrence_table` | `tests/processes/part_c/extract_fasta_sequences_from_occurrence_table.nf.test` | S48 | done   |
-| `assign_taxonomy_stampa`        | `tests/processes/part_c/assign_taxonomy_stampa.nf.test`       | S49, S108    | done   |
+| `assign_taxonomy_stampa`        | `tests/processes/part_c/assign_taxonomy_stampa.nf.test`, `tests/processes/part_c/reference_memory.nf.test` | S49, S108, S141 | done   |
 | `sort_taxonomy`                 | `tests/processes/part_c/sort_taxonomy.nf.test`               | S49          | done   |
-| `assign_taxonomy_sintax`        | `tests/processes/part_c/assign_taxonomy_sintax.nf.test`       | S50          | done   |
+| `assign_taxonomy_sintax`        | `tests/processes/part_c/assign_taxonomy_sintax.nf.test`, `tests/processes/part_c/reference_memory_sintax.nf.test` | S50, S141 | done   |
 | `update_occurrence_table`       | `tests/processes/part_c/update_occurrence_table.nf.test`      | S51          | done   |
 | `compute_majority_assignment`   | `tests/processes/part_c/compute_majority_assignment.nf.test`  | S66          | done   |
-| `check_reference`               | `tests/processes/part_c/check_reference.nf.test`              | S114, S117   | done   |
+| `check_reference`               | `tests/processes/part_c/check_reference.nf.test`, `tests/processes/part_c/check_reference_size.nf.test` | S114, S117, S141 | done   |
 | `dump_software_versions`        | `tests/processes/dump_software_versions.nf.test`              | S68          | done   |
 | `check_vsearch_version`         | `tests/processes/check_vsearch_version.nf.test`               | S136         | done   |
 | `resolve_runs`                  | `tests/processes/fetch/resolve_runs.nf.test`                 | S99          | done   |

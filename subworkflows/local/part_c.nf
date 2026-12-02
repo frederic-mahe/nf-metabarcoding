@@ -59,8 +59,15 @@ workflow checked_reference {
         }
         .first()   // value channel: reused by every stampa chunk
 
+    // [S141] (D28): uncompressed byte count of the reference, which
+    // sizes the assignment memory under -profile slurm
+    def reference_bytes = check_reference.out.size
+        .map { size_file -> size_file.text.trim() as long }
+        .first()
+
     emit:
     reference = passed
+    size      = reference_bytes
 }
 
 
@@ -98,6 +105,7 @@ workflow assign {
             coerce_bool(params.majority_assignment), basename)
     }
     def reference = checked_reference.out.reference
+    def reference_bytes = checked_reference.out.size
 
     def assignments
     if ( params.taxonomy_method == 'sintax' ) {
@@ -105,7 +113,7 @@ workflow assign {
         // assignments intermediate (consumed by the table-input join)
         // and publishes the standalone 4-column
         // <basename>_taxonomy_sintax.tsv.
-        assign_taxonomy_sintax(representatives, reference, basename)
+        assign_taxonomy_sintax(representatives, reference, basename, reference_bytes)
         assignments = assign_taxonomy_sintax.out.taxonomy
     } else {
         // [S49]: stampa scatter-gather. Split the representatives
@@ -118,7 +126,7 @@ workflow assign {
             ? representatives.splitFasta(by: params.stampa_chunk_size, file: true)
             : representatives
 
-        assign_taxonomy_stampa(chunks, reference)
+        assign_taxonomy_stampa(chunks, reference, reference_bytes)
 
         // [S49]/[S59]/D16: gather each chunk's vsearch.log into the
         // single published <basename>_taxonomy.log under logs/part_c/,
@@ -271,6 +279,7 @@ workflow part_C_shadow {
         'sintax', 'reference_dataset_sintax', false, basename,
     )
     def reference = checked_reference.out.reference
+    def reference_bytes = checked_reference.out.size
 
     def populated = occurrence_table.filter { tbl ->
         // any non-empty line after the header → there is at least one
@@ -284,6 +293,7 @@ workflow part_C_shadow {
         extract_fasta_sequences_from_occurrence_table.out.fasta,
         reference,
         basename,
+        reference_bytes,
     )
 
     update_occurrence_table(

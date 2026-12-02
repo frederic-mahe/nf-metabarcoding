@@ -1,0 +1,94 @@
+nextflow_process {
+
+    name "reference-bound memory (slurm profile)"
+    script "modules/local/part_c/assign_taxonomy_stampa.nf"
+    process "assign_taxonomy_stampa"
+    profile "slurm"
+    config "tests/config/slurm_on_local_executor.config"
+
+    // [S141] (D28): under -profile slurm the assignment processes ask for
+    // max(4 x reference_bytes, 2 GiB) x attempt, or the deprecated
+    // --reference_size_gb x 4 x attempt GB when that is set ([S142]).
+    // The rule is evaluated on the local executor and read back from
+    // the task trace (memory column). reference_bytes is a value input,
+    // so it does not have to match the tiny fixture.
+    // Inputs: chunk, reference, reference_bytes.
+
+    test("stampa asks for 4 x the reference size") {
+        // COVERAGE: [S141]
+        tag "ci"
+        when {
+            params { threads = 1 }
+            process {
+                """
+                def reps = workDir.resolve("reps.fas")
+                reps.text = '>amp1;size=10;\\nACGTACGTACGTACGTACGTACGTACGTACGT\\n'
+                def ref = workDir.resolve("reference.fas")
+                ref.text = '>refA Kingdom|Phylum|Class\\nACGTACGTACGTACGTACGTACGTACGTACGT\\n'
+                input[0] = file(reps.toString())
+                input[1] = file(ref.toString())
+                input[2] = 1073741824L
+                """
+            }
+        }
+        then {
+            assert process.success
+            // memory column of the task trace
+            def trace = new File("${metaDir}/trace.csv").readLines()*.split("\t")
+            assert trace[1][trace[0].toList().indexOf("memory")] == "4 GB"
+        }
+    }
+
+    test("a small reference gets the 2 GB floor") {
+        // COVERAGE: [S141]
+        tag "ci"
+        when {
+            params { threads = 1 }
+            process {
+                """
+                def reps = workDir.resolve("reps.fas")
+                reps.text = '>amp1;size=10;\\nACGTACGTACGTACGTACGTACGTACGTACGT\\n'
+                def ref = workDir.resolve("reference.fas")
+                ref.text = '>refA Kingdom|Phylum|Class\\nACGTACGTACGTACGTACGTACGTACGTACGT\\n'
+                input[0] = file(reps.toString())
+                input[1] = file(ref.toString())
+                input[2] = 60L
+                """
+            }
+        }
+        then {
+            assert process.success
+            // memory column of the task trace
+            def trace = new File("${metaDir}/trace.csv").readLines()*.split("\t")
+            assert trace[1][trace[0].toList().indexOf("memory")] == "2 GB"
+        }
+    }
+
+    test("--reference_size_gb overrides the reference size") {
+        // COVERAGE: [S141], [S142]
+        tag "ci"
+        when {
+            params {
+                threads = 1
+                reference_size_gb = 2
+            }
+            process {
+                """
+                def reps = workDir.resolve("reps.fas")
+                reps.text = '>amp1;size=10;\\nACGTACGTACGTACGTACGTACGTACGTACGT\\n'
+                def ref = workDir.resolve("reference.fas")
+                ref.text = '>refA Kingdom|Phylum|Class\\nACGTACGTACGTACGTACGTACGTACGTACGT\\n'
+                input[0] = file(reps.toString())
+                input[1] = file(ref.toString())
+                input[2] = 1073741824L
+                """
+            }
+        }
+        then {
+            assert process.success
+            // memory column of the task trace
+            def trace = new File("${metaDir}/trace.csv").readLines()*.split("\t")
+            assert trace[1][trace[0].toList().indexOf("memory")] == "8 GB"
+        }
+    }
+}

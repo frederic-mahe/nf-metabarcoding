@@ -361,7 +361,7 @@
                 "reference_size_gb": {
                     "type": "number",
                     "minimum": 0,
-                    "description": "Approximate reference-database size in GB; the taxonomic-assignment steps scale off this."
+                    "description": "Deprecated: the taxonomic-assignment steps now size their memory from the reference file. When set, overrides that (4 x this value, in GB)."
                 },
                 "max_cpus": {
                     "type": "integer",

@@ -36,12 +36,13 @@ params {
     slurm_array_size = 50
 
     // --- resource scaling (consumed by `-profile slurm`) ---------------
-    // Approximate input / reference sizes in GB; the memory-bound steps
-    // scale their RAM request off these (see nextflow.config). Leaving
-    // them unset triggers a startup warning ([S79]) because the steps
-    // then fall back to fixed memory that may OOM a large run.
+    // Approximate input size in GB; the memory-bound steps scale their
+    // RAM request off it (see conf/slurm.config). Leaving it unset
+    // triggers a startup warning ([S79]) because the steps then fall
+    // back to fixed memory that may OOM a large run. The taxonomic
+    // assignment steps size themselves from the reference file
+    // ([S141]); --reference_size_gb is deprecated ([S142]).
     dataset_size_gb   = 20
-    reference_size_gb = 2
 
     // Resource ceiling clamped onto every (escalating) request so a step
     // never asks for more than the largest node a partition offers.

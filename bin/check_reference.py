@@ -92,6 +92,10 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     )
     parser.add_argument("--report", required=True, help="TSV report path")
     parser.add_argument("--summary", required=True, help="summary path")
+    parser.add_argument(
+        "--size",
+        help="write the uncompressed byte count of the reference here",
+    )
     parser.add_argument("reference", help="reference fasta (plain, .gz, .bz2)")
     return parser.parse_args(argv)
 
@@ -105,6 +109,19 @@ def open_binary(filename: str) -> IO[bytes]:
     if signature == BZIP2_MAGIC:
         return bz2.open(filename, "rb")
     return open(filename, "rb")
+
+
+def uncompressed_size(filename: str) -> int:
+    """Byte count of the reference once decompressed.
+
+    `[S141]` (D28): the assignment processes size their memory from the
+    data vsearch loads, so a compressed file counts at its full size.
+    """
+    total = 0
+    with open_binary(filename) as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            total += len(block)
+    return total
 
 
 def iter_headers(filename: str) -> Iterator[tuple[int, bytes]]:
@@ -267,6 +284,9 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(status(findings), file=handle)
         if message:
             print(message, file=handle)
+    if args.size:
+        with open(args.size, "w", encoding="ascii") as handle:
+            print(uncompressed_size(args.reference), file=handle)
     return 0
 
 

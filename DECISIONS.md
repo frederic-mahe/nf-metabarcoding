@@ -1547,3 +1547,76 @@ abundances allow it. Users may not know that `--skip_mumu` exists.
    line in `.nextflow.log`.
 
 Specified as `[S140]`.
+
+
+## D28 — Reference-bound memory from the reference file itself
+
+**Blocks:** a change to `[S79]` (and `[S07]`'s taxonomic-assignment
+tier). Related: `[S47]`, `[S49]`, `[S50]`, `[S64]`, `[S75]`, `[S114]`.
+**Status:** `resolved` — requested by the developer (2026-12-02).
+
+Under `-profile slurm`, `assign_taxonomy_stampa` and
+`assign_taxonomy_sintax` both ask for `--reference_size_gb × 4 ×
+attempt` GB (8 GB × attempt when unset). One value cannot fit two
+references of different sizes. On GenoToul (IRIS runs, 2026-11), the
+value was chosen from the stampa reference, so every shadow sintax
+task was killed on its first attempt (exit 137, 4 GB) and succeeded
+on retry (8 GB):
+
+| step   | reference                     | on disk  | uncompressed | peak_rss | peak / uncompressed |
+|--------|-------------------------------|----------|--------------|----------|---------------------|
+| stampa | SILVA 144, V4-trimmed `.fas`  | 333 MB   | 333 MB       | ~0.7 GB  | ~2.3×               |
+| sintax | SILVA 144 sintax `.fasta.gz`  | 322 MB   | 1518 MB      | 4.7 GB   | ~3.3×               |
+
+(`peak_rss` as printed by the Nextflow trace, in binary units.)
+
+**Proposal:** each process computes its memory from the reference it
+actually receives (its `reference_dataset` input; a dynamic directive
+can read a task input, checked on Nextflow 26.04):
+`uncompressed size × 4 × attempt`, with a floor. The factor 4 is the
+current one and covers both observed ratios.
+
+Questions:
+
+1. **Compressed references** (`.gz` / `.bz2`, accepted by `[S47]` /
+   `[S64]`). The size on disk underestimates the memory need (4.7× here
+   for gzip). Options:
+   - (a) a fixed ratio per format. Simple, but a guess: a ratio of 4
+     would have given 5.1 GB here, just above the peak.
+   - (b) the gzip trailer (uncompressed size modulo 4 GiB). Wrong
+     for references over 4 GiB and for multi-member files (bgzip);
+     no equivalent for bz2.
+   - (c) `check_reference` (`[S114]`) already reads the whole
+     reference: it also reports the uncompressed byte count, passed
+     to the assignment processes as a value input. Exact for every
+     format, at the cost of one more process output.
+   Proposed: (c).
+2. **`--reference_size_gb`**: deprecated but still honoured as an
+   override (warning, like `--results_folder`, `[S71]`), deprecated
+   and ignored, or removed? Proposed: deprecated, still honoured for
+   one release.
+3. **Floor** for tiny references (test fixtures, small custom
+   databases). Proposed: 2 GB × attempt.
+4. **The `[S79]` startup warning** for an unset `--reference_size_gb`
+   no longer has a reason to exist. Proposed: drop it; keep the
+   `--dataset_size_gb` one.
+
+**Resolution (2026-12-02):** the developer chose every proposal:
+
+1. **(c)** `check_reference` counts the uncompressed bytes while it
+   reads the reference and writes them to a file; the subworkflow
+   passes the count to `assign_taxonomy_stampa` /
+   `assign_taxonomy_sintax` as a value input
+   (`val reference_bytes`), read by their slurm `memory` rule.
+2. `--reference_size_gb` is **deprecated but still honoured** for one
+   release: when set, it overrides the computed value
+   (`reference_size_gb × 4 × attempt` GB, as before) and the run logs
+   a one-line deprecation warning.
+3. Floor: **2 GB × attempt**.
+4. The `[S79]` warning for an unset `--reference_size_gb` is
+   **dropped**; `resource_size_warnings` keeps the `--dataset_size_gb`
+   warning only. The developer authorized rewriting the existing
+   `resource_size_warnings` tests and adding the new input to the
+   existing `assign_taxonomy_*` process tests.
+
+Specified as `[S79]` (amended), `[S141]` and `[S142]`.

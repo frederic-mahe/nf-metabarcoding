@@ -2,8 +2,10 @@ include { publish_dir; log_dir } from '../functions.nf'
 
 
 process assign_taxonomy_sintax {
-    // [S50]: shadow Part C runs `vsearch --sintax` against the same
-    // --reference_dataset ([S47]) and reshapes the tabbed output to
+    // [S50]/[S61]: run `vsearch --sintax` against
+    // --reference_dataset_sintax ([S64]) — on the shadow table always
+    // ([S50]), on the regular table when --taxonomy_method=sintax
+    // ([S61]) — and reshape the tabbed output to
     // the canonical assignments TSV
     // (amplicon\tabundance\tidentity\ttaxonomy\treferences).
     //
@@ -46,6 +48,9 @@ process assign_taxonomy_sintax {
     path representatives
     path reference_dataset
     val basename
+    // [S141] (D28): uncompressed size of the reference, read by the
+    // slurm profile's memory rule (conf/slurm.config)
+    val reference_bytes
 
     output:
     path "${basename}_assignments_sintax.tsv", emit: taxonomy

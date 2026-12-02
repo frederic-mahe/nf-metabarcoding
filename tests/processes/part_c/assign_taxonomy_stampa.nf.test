@@ -29,6 +29,7 @@ nextflow_process {
                 ref.text = '>refA Kingdom|Phylum|Class\\nACGTACGTACGTACGTACGTACGTACGTACGT\\n'
                 input[0] = file(reps.toString())
                 input[1] = file(ref.toString())
+                input[2] = 1000L   // reference_bytes ([S141])
                 """
             }
         }
@@ -75,6 +76,7 @@ nextflow_process {
                 ref.text = '>refA Kingdom|Phylum|Class\\n' + REF + '\\n'
                 input[0] = file(reps.toString())
                 input[1] = file(ref.toString())
+                input[2] = 1000L   // reference_bytes ([S141])
                 """
             }
         }
@@ -115,6 +117,7 @@ nextflow_process {
                 ref.text = '>refA Kingdom|Phylum|Class\\nACGTACGTACGTACGTACGTACGTACGTACGT\\n'
                 input[0] = file(reps.toString())
                 input[1] = file(ref.toString())
+                input[2] = 1000L   // reference_bytes ([S141])
                 """
             }
         }
@@ -151,6 +154,7 @@ nextflow_process {
                 ref.text = '>refA Eukaryota|TSAR|Stramenopiles\\nGGAAGACGAAACTACTGCGAAAGCATTTACCAAGGGATGTTTTCA\\n'
                 input[0] = file(reps.toString())
                 input[1] = file(ref.toString())
+                input[2] = 1000L   // reference_bytes ([S141])
                 """
             }
         }
@@ -187,6 +191,7 @@ nextflow_process {
                 ref.text = '>refA Kingdom|Phylum|Class\\nACGTACGTACGTACGTACGTACGTACGTACGT\\n'
                 input[0] = file(reps.toString())
                 input[1] = file(ref.toString())
+                input[2] = 1000L   // reference_bytes ([S141])
                 """
             }
         }

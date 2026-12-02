@@ -26,6 +26,9 @@ process assign_taxonomy_stampa {
     input:
     path chunk
     path reference_dataset
+    // [S141] (D28): uncompressed size of the reference, read by the
+    // slurm profile's memory rule (conf/slurm.config)
+    val reference_bytes
 
     output:
     path "stampa_chunk.tsv", emit: taxonomy

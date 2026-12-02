@@ -208,10 +208,10 @@ fixed layout:
 
 The `pipeline_info/` reports (`[S84]`) are Nextflow's own execution
 records. `execution_trace.txt` and `execution_report.html` list the
-requested vs observed CPU/memory and the real `peak_rss` / `realtime`
-per task — the easiest way to size `--dataset_size_gb` /
-`--reference_size_gb` (or a per-step override) when tuning the pipeline
-for a new cluster (see "Running on an HPC cluster").
+requested vs observed CPU/memory/time and the real `peak_rss` /
+`realtime` per task — the easiest way to size `--dataset_size_gb` (or
+a per-step override) when tuning the pipeline for a new cluster (see
+"Running on an HPC cluster").
 
 Inputs are never written to — `--fastq_folder` / `--fasta_folder` are
 read-only.
@@ -611,15 +611,20 @@ What the `slurm` profile does:
   fastidious global clustering asks for ~3× the dataset size (the
   heaviest step), the other whole-dataset steps (`vsearch` global
   dereplication, chimera detection, the all-vs-all self-search,
-  `mumu` and occurrence-table assembly) ~1×. The taxonomic-assignment
-  steps (`vsearch --usearch_global`/`--sintax`) are reference-bound
-  instead — they load the reference database and a k-mer index, so
-  they scale off `--reference_size_gb` (~4× to cover the index).
-  Fixed fallbacks apply when those params are unset — and the workflow
-  **warns at startup** when they are (`[S79]`), since the fallback may be
-  too small for a large run and OOM mid-pipeline; set the size hints, or
-  override a specific step's memory in a `-c site.config` (see "Tuning
-  for your cluster" and `conf/site.config.example`). On an OOM or
+  `mumu` and occurrence-table assembly) ~1×. Fixed fallbacks apply
+  when `--dataset_size_gb` is unset — and the workflow **warns at
+  startup** when it is (`[S79]`), since the fallback may be too small
+  for a large run and OOM mid-pipeline; set the size hint, or override
+  a specific step's memory in a `-c site.config` (see "Tuning for your
+  cluster" and `conf/site.config.example`).
+- sizes the taxonomic-assignment steps (`vsearch
+  --usearch_global`/`--sintax`) from their own reference file: they
+  load the reference and a k-mer index, so each asks for 4× the
+  reference's uncompressed size (at least 2 GB), measured when the
+  reference is checked (`[S141]`). stampa follows
+  `--reference_dataset`, sintax `--reference_dataset_sintax`. The
+  former `--reference_size_gb` hint is deprecated: it still overrides
+  this rule for both steps, with a startup warning (`[S142]`). On an OOM or
   timeout kill, a process retries up to twice with proportionally
   more memory and wall-time.
 - keeps the `[S49]` stampa scatter at its slurm default
@@ -691,7 +696,7 @@ nextflow run main.nf -profile slurm,singularity \
 
 The template covers the knobs a site typically overrides: the slurm
 queue/account/concurrency, the resource ceiling
-(`max_cpus`/`max_memory`/`max_time`) and dataset/reference sizes, the
+(`max_cpus`/`max_memory`/`max_time`) and the dataset size, the
 container/conda cache directories (so the image or env is built once on
 shared scratch and reused by every node), and the environment-module
 names. One knob is new and has no CLI equivalent:

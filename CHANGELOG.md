@@ -32,8 +32,19 @@ version here must match `manifest.version` in
   `--skip_mumu` (`D27`, `[S140]`).
 - `--skip_trimming` skips the primer trimming step. It replaces
   `--no_trimming` (`D26`, `[S139]`).
+- `execution_trace.txt` now also records each task's requested
+  wall-time (`time` column, next to `memory`), so a task's `realtime`
+  can be compared with its limit from the trace alone (`[S84]`).
 
 ### Changed
+
+- Under `-profile slurm`, stampa and sintax now ask for 4× the
+  uncompressed size of their own reference (at least 2 GB, times the
+  attempt number on retries), measured when the reference is checked. Until now, one
+  `--reference_size_gb` value sized both, so a large sintax reference
+  next to a small stampa one ran out of memory on the first attempt.
+  The startup warning for an unset `--reference_size_gb` is gone
+  (`D28`, `[S79]`, `[S141]`).
 
 - With `--pool_fastq_by_folder`, when no subfolder holds fastq files
   but a scanned folder holds some directly (`--fastq_folder` pointed
@@ -46,6 +57,9 @@ version here must match `manifest.version` in
 - `--no_trimming` still works but logs a warning; use `--skip_trimming`
   instead. Giving both flags with different values stops the run
   (`[S139]`).
+- `--reference_size_gb` still works, and still sets the memory of the
+  taxonomic assignment, but logs a warning: leave it unset, the memory
+  now follows the reference file (`D28`, `[S142]`).
 
 ## [0.8.0] - 2026-11-04
 

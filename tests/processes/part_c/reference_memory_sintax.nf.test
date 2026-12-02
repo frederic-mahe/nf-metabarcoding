@@ -1,0 +1,40 @@
+nextflow_process {
+
+    name "reference-bound memory, sintax (slurm profile)"
+    script "modules/local/part_c/assign_taxonomy_sintax.nf"
+    process "assign_taxonomy_sintax"
+    profile "slurm"
+    config "tests/config/slurm_on_local_executor.config"
+
+    // [S141] (D28): the sintax process follows the same rule as stampa
+    // (see reference_memory.nf.test), fed by its own reference
+    // (--reference_dataset_sintax). Inputs: representatives, reference,
+    // basename, reference_bytes.
+
+    test("sintax asks for 4 x the reference size") {
+        // COVERAGE: [S141]
+        tag "ci"
+        when {
+            params { threads = 1 }
+            process {
+                """
+                def SEQ = 'ACGGAATTCAGTATTCGATGCAATCAGTAGCATGCAGTTAATCGATGCATTAGCATGCAGTCATGCAATCGAGCATTAGC'
+                def reps = workDir.resolve("reps.fas")
+                reps.text = '>amp1;size=10;\\n' + SEQ + '\\n'
+                def ref = workDir.resolve("reference.fas")
+                ref.text = '>refA;tax=d:Bacteria,p:Proteobacteria;\\n' + SEQ + '\\n'
+                input[0] = file(reps.toString())
+                input[1] = file(ref.toString())
+                input[2] = "proj_1_samples"
+                input[3] = 1610612736L
+                """
+            }
+        }
+        then {
+            assert process.success
+            // memory column of the task trace
+            def trace = new File("${metaDir}/trace.csv").readLines()*.split("\t")
+            assert trace[1][trace[0].toList().indexOf("memory")] == "6 GB"
+        }
+    }
+}

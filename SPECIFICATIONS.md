@@ -323,25 +323,25 @@ the latter case.
     and the account is unset/blank, and `null` when the account is given
     or the requirement is off; and `nextflow config -profile abims`
     resolves `params.require_slurm_account = true`.
-- `[S79]` under `-profile slurm`, the memory-bound steps scale their RAM
-  request off `--dataset_size_gb` (the dataset-bound steps) and
-  `--reference_size_gb` (the taxonomic-assignment steps), falling back to
-  fixed defaults when those hints are unset ([S07]). Because a forgotten
-  hint silently under-provisions a large run — surfacing only as an OOM
-  kill deep in the pipeline — the workflow emits a **startup warning**
-  (it does not abort) for each unset hint: one for `--dataset_size_gb`,
-  and, when a reference is in use, one for `--reference_size_gb`. The
-  warning fires only under `-profile slurm` (the resource tiers do not
-  apply otherwise) and points the user at the flag (or at overriding the
-  step's memory in a `-c site.config`, [S75]). The pure helper
-  `resource_size_warnings(profile, dataset_size_gb, reference_size_gb,
-  reference_in_use)` returns the messages; the entry workflow reads
-  `workflow.profile` + the params and prints them.
+- `[S79]` under `-profile slurm`, the dataset-bound steps scale their
+  RAM request off `--dataset_size_gb`, falling back to fixed defaults
+  when the hint is unset ([S07]); the taxonomic-assignment steps follow
+  the reference instead ([S141]). Because a forgotten hint silently
+  under-provisions a large run — surfacing only as an OOM kill deep in
+  the pipeline — the workflow emits a **startup warning** (it does not
+  abort) when `--dataset_size_gb` is unset. The warning fires only
+  under `-profile slurm` (the resource tiers do not apply otherwise)
+  and points the user at the flag (or at overriding the step's memory
+  in a `-c site.config`, [S75]). The pure helper
+  `resource_size_warnings(profile, dataset_size_gb)` returns the
+  messages, each at most 73 characters ([S134]); the entry workflow
+  reads `workflow.profile` + the params and prints them. (`D28`
+  dropped the former `--reference_size_gb` warning.)
   - **Pass when:** `resource_size_warnings` unit tests show: under
-    `slurm` with `--dataset_size_gb` unset it returns a warning naming
-    `dataset_size_gb`; with it set, none; the reference warning appears
-    only when a reference is in use and `--reference_size_gb` is unset;
-    a non-`slurm` profile returns no warnings regardless.
+    `slurm` (alone or in a comma-joined profile list) with
+    `--dataset_size_gb` unset it returns one warning naming
+    `dataset_size_gb`, at most 73 characters; with it set, none; a
+    non-`slurm` profile returns no warnings regardless.
 - `[S08]` runs tools either from the local environment (PATH /
   `-profile conda` / `-profile modules`) or inside containers. Four
   engine profiles — `docker`, `podman`, `singularity`, `apptainer` —
@@ -1246,6 +1246,42 @@ with every other, and mumu merges distinct strains or species. See
     the warning exactly once, the same run with `--skip_mumu` logs no
     such warning, and a run on the three-sample `tests/data/recluster`
     fixture logs no such warning.
+
+- `[S141]` under `-profile slurm`, `assign_taxonomy_stampa` and
+  `assign_taxonomy_sintax` size their memory from the reference they
+  actually receive (`D28`): stampa from `--reference_dataset`, sintax
+  from `--reference_dataset_sintax` ([S64]). `check_reference`
+  ([S114]) already reads the whole reference, compressed or not
+  ([S47]); `bin/check_reference.py --size FILE` also writes the
+  **uncompressed** byte count, as one decimal integer, to `FILE`, and
+  the process emits that file as `size`. The `checked_reference`
+  subworkflow emits the count as a number, and each assignment
+  process takes it as a value input (`val reference_bytes`). The
+  memory rule lives in `conf/slurm.config` (a config file cannot call
+  workflow functions):
+    - `--reference_size_gb` set (deprecated, [S142]):
+      `<reference_size_gb × 4 × attempt, as an integer> GB`, the
+      former rule;
+    - otherwise: `max(4 × reference_bytes, 2 GiB) × attempt` bytes.
+  The factor 4 covers the reference plus vsearch's k-mer index
+  (observed peaks: 2.3× for stampa, 3.3× for sintax, `D28`).
+  - **Pass when:** `check_reference.py --size` writes the same count
+    for a plain fasta, its gzip and its bzip2 copy (the plain file's
+    size in bytes), and the `check_reference` process emits that
+    count; under `-profile slurm` (run on the local executor), the
+    task trace shows `assign_taxonomy_stampa` requesting 4 GB for
+    `reference_bytes` = 1 GiB and 2 GB (the floor) for a few bytes,
+    `assign_taxonomy_sintax` requesting 6 GB for 1.5 GiB, and either
+    process requesting 8 GB when `--reference_size_gb 2` is set.
+- `[S142]` `--reference_size_gb` is **deprecated** (`D28`): still
+  honoured for one release as an override of `[S141]`, and, when set,
+  the run logs one startup warning `--reference_size_gb is
+  deprecated: memory now follows the reference file` (at most 73
+  characters, [S134]), from the pure function
+  `reference_size_deprecation(reference_size_gb)` (`null` when unset).
+  - **Pass when:** `reference_size_deprecation` returns `null` for
+    `null` and the warning line, at most 73 characters, for a set
+    value.
 
 
 ### Optional post-mumu re-clustering (divergent markers)
@@ -2859,7 +2895,7 @@ with itself. A pattern with equal sides is rejected (`[S67]`).
   `report`, `trace`, and `dag` — into `<outdir>/pipeline_info/`
   (alongside `software_versions.yml`, [S68]). The `trace` and `report`
   are the primary tool for tuning per-step resources on a new cluster:
-  they record the requested cpus/memory against the observed
+  they record the requested cpus/memory/`time` against the observed
   `peak_rss` / `peak_vmem` / `realtime` / `%cpu` per task, which is how a
   site chooses `--dataset_size_gb` / `--reference_size_gb` ([S79]) or a
   per-step memory override ([S75]). Files use fixed names with
@@ -2875,7 +2911,8 @@ with itself. A pattern with equal sides is rejected (`[S67]`).
   - **Pass when:** `nextflow config main.nf -flat` resolves `timeline` /
     `report` / `trace` / `dag` enabled with `file` paths under
     `<outdir>/pipeline_info/` (default `results/`), the `trace` carrying
-    `peak_rss` / `peak_vmem`. Report *generation* itself (and following a
+    `peak_rss` / `peak_vmem` and the requested `time` (a field of its
+    own, distinct from `realtime`). Report *generation* itself (and following a
     run-time `--outdir`) is upstream Nextflow behaviour, exercised by the
     demo / cluster smoke runs, not unit-tested ([S00]).
 - `[S85]` every process that invokes an external tool (or consumes one's
