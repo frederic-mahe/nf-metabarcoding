@@ -797,6 +797,30 @@ the latter case.
   (`D29`): the cleaver reads it to its end, whether more struct lines
   follow it in that cluster, more clusters follow it, or neither. The
   legacy `tmp/OTU_cleaver.py` dropped that cluster's split.
+
+  Details fixed by `D30`:
+    - **sub-seeds:** an amplicon is a sub-seed when it is a per-sample
+      cluster seed in at least `--percentage × N` samples, compared
+      exactly (no floating-point error), where `N` is the run's sample
+      count, empty samples included ([S09]); the `cleaving` process
+      passes it as `--samples`, the `N` of the `<project>_<N>_samples`
+      basename ([S25], `samples_in_basename()` in
+      `modules/local/functions.nf`). Without `--samples`, `N` is the
+      number of distinct sample names in the per-sample stats. Blank
+      lines there are skipped. A cluster's own global seed is never
+      one of its sub-seeds.
+    - **sub-clusters:** a cluster is written out only if it holds at
+      least one sub-seed. Its struct links, graft links included, are
+      read as undirected edges of a tree rooted at the global seed;
+      each amplicon joins the sub-cluster of the nearest sub-seed on
+      its path to the global seed (itself if it is a sub-seed), or
+      the global seed's sub-cluster when there is none. A sub-seed is
+      found wherever it appears in the struct file, as a son, as a
+      father, or as the target of a graft, and every amplicon of a
+      cleaved cluster is written exactly once.
+    - **errors:** amplicon names are parsed on `;size=` only; a seed
+      missing from the fasta stops the cleaver with a message on
+      stderr naming the amplicon, and a non-zero exit.
   - **Pass when:** golden-file characterization tests for
     `bin/cluster_cleaver.py` reproduce the byte-exact output of the
     legacy `tmp/OTU_cleaver.py` on a fixture covering: (a) a cluster
@@ -806,7 +830,21 @@ the latter case.
     whose sub-seed is on the last line of the struct file, and a
     cluster with a further member after its sub-seed's line, the
     member following its father into the sub-seed's sub-cluster
-    (`D29`); an end-to-end run with
+    (`D29`); unit tests show (`D30`): a sub-seed that is a graft
+    target keeps every amplicon of its cluster in the output; a
+    sub-seed met only as a father is split off; a cluster whose only
+    per-sample seed is its global seed is not written out; nested
+    sub-seeds and several sub-seeds in one cluster each get their
+    sub-cluster; a seed exactly at the threshold is kept (7 of 100 at
+    `--percentage 0.07`); empty samples count in the denominator
+    through `--samples`; ungrouped per-sample rows and blank lines do
+    not change the count; names holding `_` are cleaved; a fasta
+    lacking a seed exits non-zero with the amplicon named on stderr;
+    the occurrence table built from the original and cleaved files
+    counts every read once (each row's `total` equals the sum of its
+    sample columns, and the totals sum to the read count);
+    `samples_in_basename` returns `N` for regular and `_notmerged`
+    basenames; an end-to-end run with
     `--fastidious false` completes successfully and `cleaving`
     publishes `<basename>_1_representatives.fas2` (not the `_1f`
     variant).
@@ -1305,6 +1343,18 @@ with every other, and mumu merges distinct strains or species. See
     OTUs: A with counts (10, 5) and B with (4, 10); the same run with
     `--percentage 0.6` (B is a per-sample seed in 1 of 2 samples, below
     the threshold) publishes one OTU, A, with counts (14, 15).
+
+- `[S144]` the representative of a cleaved sub-cluster ([S22]) is the
+  sub-seed that defined it, and the global seed for the root
+  sub-cluster, even when another member ties with it or outnumbers it
+  (`D30`, item 1); the other members follow by decreasing abundance,
+  then name. `.stats2` (seed and seed abundance), `.swarms2` (first
+  amplicon) and `.fas2` (header) name the same amplicon.
+  - **Pass when:** a sub-cluster whose sub-seed ties with a member
+    sorting first by name is led by the sub-seed in all three files,
+    and so is a sub-cluster where a grafted member outnumbers the
+    sub-seed, and a root sub-cluster where a grafted member ties with
+    the global seed.
 
 
 ### Optional post-mumu re-clustering (divergent markers)

@@ -36,8 +36,8 @@ sample2\t2\t15\tbb01\t10\t0\t1\t1
 
 def _cleave(
     tmp_path: Path, stats: str, struct: str, swarms: str
-) -> tuple[str, str]:
-    """Run the cleaver; return its ``.stats2`` and ``.swarms2``."""
+) -> tuple[str, str, str]:
+    """Run the cleaver; return its ``.stats2``, ``.swarms2``, ``.fas2``."""
     inputs = {
         "fasta": ("toy.fas", FASTA),
         "global_stats": ("toy_1f.stats", stats),
@@ -53,12 +53,13 @@ def _cleave(
     return (
         (tmp_path / "toy_1f.stats2").read_text(),
         (tmp_path / "toy_1f.swarms2").read_text(),
+        (tmp_path / "toy_1f_representatives.fas2").read_text(),
     )
 
 
 def test_sub_seed_on_the_last_line_of_the_struct_file(tmp_path: Path) -> None:
     # The cluster ends the struct file: the legacy cleaver never saved it.
-    stats2, swarms2 = _cleave(
+    stats2, swarms2, fas2 = _cleave(
         tmp_path,
         stats="2\t29\taa01\t15\t0\t1\t1\n",
         struct="aa01\tbb01\t1\t1\t1\n",
@@ -69,13 +70,14 @@ def test_sub_seed_on_the_last_line_of_the_struct_file(tmp_path: Path) -> None:
         "1\t14\tbb01\t14\t0\t0\t0\n"
     )
     assert swarms2 == "aa01;size=15\nbb01;size=14\n"
+    assert fas2 == ">aa01;size=15\nAAAAAAAAAA\n>bb01;size=14\nAAAAATAAAA\n"
 
 
 def test_member_after_the_sub_seed_follows_its_father(tmp_path: Path) -> None:
     # A struct line follows the sub-seed's line in the same cluster, and
     # another cluster follows: the legacy cleaver stopped on that line
     # and dropped the split. cc01 is bb01's son, so it joins bb01.
-    stats2, swarms2 = _cleave(
+    stats2, swarms2, fas2 = _cleave(
         tmp_path,
         stats="3\t30\taa01\t15\t0\t2\t2\n2\t4\tdd01\t3\t0\t1\t1\n",
         struct=(
@@ -95,3 +97,4 @@ def test_member_after_the_sub_seed_follows_its_father(tmp_path: Path) -> None:
         "1\t15\taa01\t15\t0\t0\t0\n"
     )
     assert swarms2 == "aa01;size=15\nbb01;size=14 cc01;size=1\n"
+    assert fas2 == ">bb01;size=15\nAAAAATAAAA\n>aa01;size=15\nAAAAAAAAAA\n"
