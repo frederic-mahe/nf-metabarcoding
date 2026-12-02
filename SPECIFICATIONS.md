@@ -2859,7 +2859,7 @@ with itself. A pattern with equal sides is rejected (`[S67]`).
   `report`, `trace`, and `dag` — into `<outdir>/pipeline_info/`
   (alongside `software_versions.yml`, [S68]). The `trace` and `report`
   are the primary tool for tuning per-step resources on a new cluster:
-  they record the requested cpus/memory against the observed
+  they record the requested cpus/memory/`time` against the observed
   `peak_rss` / `peak_vmem` / `realtime` / `%cpu` per task, which is how a
   site chooses `--dataset_size_gb` / `--reference_size_gb` ([S79]) or a
   per-step memory override ([S75]). Files use fixed names with
@@ -2875,7 +2875,8 @@ with itself. A pattern with equal sides is rejected (`[S67]`).
   - **Pass when:** `nextflow config main.nf -flat` resolves `timeline` /
     `report` / `trace` / `dag` enabled with `file` paths under
     `<outdir>/pipeline_info/` (default `results/`), the `trace` carrying
-    `peak_rss` / `peak_vmem`. Report *generation* itself (and following a
+    `peak_rss` / `peak_vmem` and the requested `time` (a field of its
+    own, distinct from `realtime`). Report *generation* itself (and following a
     run-time `--outdir`) is upstream Nextflow behaviour, exercised by the
     demo / cluster smoke runs, not unit-tested ([S00]).
 - `[S85]` every process that invokes an external tool (or consumes one's
