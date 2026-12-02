@@ -61,6 +61,14 @@ version here must match `manifest.version` in
   taxonomic assignment, but logs a warning: leave it unset, the memory
   now follows the reference file (`D28`, `[S142]`).
 
+### Fixed
+
+- Cleaving now splits the cluster that holds the last sub-seed. The
+  cleaver used to stop reading before saving that cluster, so in most
+  runs one sub-seed stayed merged into its global seed: two amplicons
+  one nucleotide apart, each dominant in a different sample, came out
+  as one OTU (`D29`, `[S22]`, `[S143]`).
+
 ## [0.8.0] - 2026-11-04
 
 ### Added

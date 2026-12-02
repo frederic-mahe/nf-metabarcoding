@@ -88,9 +88,10 @@ def test_member_after_the_sub_seed_follows_its_father(tmp_path: Path) -> None:
             "dd01;size=3 dd02;size=1\n"
         ),
     )
-    # rows sorted by total abundance, then number of amplicons, desc
+    # rows sorted by total abundance, then number of amplicons, desc;
+    # column 5 counts singletons (cc01)
     assert stats2 == (
-        "2\t15\tbb01\t14\t0\t0\t0\n"
+        "2\t15\tbb01\t14\t1\t0\t0\n"
         "1\t15\taa01\t15\t0\t0\t0\n"
     )
     assert swarms2 == "aa01;size=15\nbb01;size=14 cc01;size=1\n"

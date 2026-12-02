@@ -172,6 +172,12 @@ def struct_parse(
             if int(cluster_id) != previous_cluster_id:
                 if clusters:  # save previous results, if any
                     new_clusters.append(clusters)
+                    clusters = {}
+                # stop parsing the file as soon as possible
+                # (D29: only at a cluster transition, once the cluster
+                # holding the last sub-seed has been read and saved)
+                if number_of_seeds == 0:
+                    break
                 previous_cluster_id = int(cluster_id)
                 global_seed = father
                 has_a_local_seed = (True if global_seed in global_seeds_set
@@ -179,10 +185,6 @@ def struct_parse(
                 clusters = {}
                 if has_a_local_seed:
                     clusters[global_seed] = {global_seed}
-
-            # stop parsing the file as soon as possible
-            if number_of_seeds == 0:
-                break
 
             # skip clusters that do not contain local seeds
             if has_a_local_seed is False:
@@ -205,6 +207,10 @@ def struct_parse(
                 for d in clusters:
                     if son in clusters[d]:
                         clusters[d].add(father)
+
+    # D29: save the last cluster of the file, if any
+    if clusters:
+        new_clusters.append(clusters)
 
     return new_clusters
 
