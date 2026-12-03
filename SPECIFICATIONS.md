@@ -776,7 +776,8 @@ the latter case.
   downstream). The step consumes the four swarm outputs
   (`--seeds`, `--statistics-file`, `--internal-structure`,
   `--output-file`) plus a concatenated per-sample stats file, and
-  emits an augmented `(stats, swarms, representatives)` triple.
+  emits an augmented `(stats, swarms, representatives)` triple, plus
+  the list of the global seeds it replaced (`.cleaved`, `[S145]`).
 
   `params.fastidious` (default `true`) is the single propagation
   lever for the fastidious flag: when `true`, both the upstream
@@ -984,7 +985,8 @@ the latter case.
 - `[S37]` Part B's `chimera_detection_post_cleave` re-runs uchime_denovo on
   the concatenation of pre-cleave and cleaved representatives
   (`<basename>_1f_representatives.fas` from `[S32]` plus
-  `<basename>_1f_representatives.fas2` from `[S22]`). The
+  `<basename>_1f_representatives.fas2` from `[S22]`), less the
+  global seeds of the cleaved clusters (`[S145]`). The
   `--minsize` filter is dynamic: it drops to the smallest size
   observed in the cleaved file (so newly cleaved low-abundance
   clusters are still searched for chimeras), but never goes below
@@ -1361,6 +1363,27 @@ with every other, and mumu merges distinct strains or species. See
     `build_filtered_contingency_table.py`, a cleaved cluster gives one
     row per sub-cluster, with the reads of its members only, in both
     root cases.
+
+- `[S145]` the post-cleave chimera search ([S37]) sees one record per
+  final OTU (`D31`). The cleaver ([S22]) writes
+  `<basename>_<sfx>.cleaved`, the global seed of each cluster it
+  cleaved, one name per line, in struct-file order, whether or not
+  the root sub-cluster keeps that name (empty when nothing is
+  cleaved). `chimera_detection_post_cleave` drops those records from
+  the pre-cleave representatives before it adds the `.fas2`, so a
+  cleaved cluster enters uchime only as its sub-clusters, with their
+  own abundances. The legacy pipeline kept the run-wide record at the
+  cluster's full mass, which can make it a parent of a sequence that
+  none of the final OTUs is abundant enough to parent.
+  `build_occurrence_table` is unchanged: it already skips the replaced
+  seeds ([S144]).
+  - **Pass when:** the cleaver lists the global seed of each cleaved
+    cluster, in struct order, including one whose root sub-cluster is
+    led by another member, and writes an empty list when it cleaves
+    nothing; with pre-cleave `pp` (20 reads), `gg` (10) and `qq` (3),
+    `qq` a chimera of `gg` and `pp`, and `gg` cleaved into `gg` (5),
+    `bb` (3) and `cc` (2), the `.uchime2` flags `qq` `N` and has a
+    single `gg` row, of size 5.
 
 ### Optional post-mumu re-clustering (divergent markers)
 

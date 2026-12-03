@@ -1725,3 +1725,33 @@ sub-seed on its path to the global seed, itself if it is a sub-seed,
 the global seed's otherwise. This gives the same result as the former
 father-son walk on every tree it handled, regardless of line order.
 
+
+
+## D31 — Post-cleave chimera search sees stale run-wide seeds
+
+**Blocks:** `[S145]`. Related: `[S22]`, `[S37]`, `[S144]`, `D30`.
+**Status:** `resolved` — found while auditing the cleaver, fix
+approved by the developer (2026-12-03).
+
+`chimera_detection_post_cleave` runs uchime_denovo on the pre-cleave
+representatives plus the cleaver's `.fas2`. A cleaved cluster is then
+present twice: its run-wide representative, at the mass of the whole
+cluster, and its sub-clusters, at their own masses. The run-wide
+record does not become an OTU (`[S144]`), but uchime can still use it
+as a parent, at an abundance no final OTU has.
+
+Reproduction (2026-12-03, vsearch, default `--abskew 2`): pre-cleave
+`pp` (20 reads), `gg` (10) and `qq` (3), `qq` the first half of `gg`
+joined to the second half of `pp`; `gg` cleaved into `gg` (5), `bb`
+(3) and `cc` (2). With the run-wide `gg;size=10` in the input, `qq` is
+flagged `Y`; without it, `N` (no final OTU but `pp` holds at least
+twice `qq`'s reads). The legacy pipeline behaves the same way.
+
+**Resolution (2026-12-03):** the cleaver also writes
+`<basename>_<sfx>.cleaved`, the global seed of each cluster it
+cleaved; `chimera_detection_post_cleave` drops those records from the
+pre-cleave representatives before adding the `.fas2`. The list names
+the global seed even when the root sub-cluster is led by another
+member (`[S144]`), which a match on the `.fas2` names would miss.
+`build_occurrence_table` stays as it is: it already skips the
+replaced seeds (developer, 2026-12-03).
