@@ -31,6 +31,7 @@ process cleaving {
     path "${basename}_${coerce_bool(params.fastidious) ? '1f' : '1'}.stats2",               emit: stats
     path "${basename}_${coerce_bool(params.fastidious) ? '1f' : '1'}.swarms2",              emit: swarms
     path "${basename}_${coerce_bool(params.fastidious) ? '1f' : '1'}_representatives.fas2", emit: representatives
+    path "${basename}_${coerce_bool(params.fastidious) ? '1f' : '1'}.cleaved",              emit: cleaved  // [S145]
     path "${basename}_cleaving.log",                                          emit: log
 
     shell:
@@ -50,6 +51,6 @@ process cleaving {
 
     stub:
     """
-    touch ${basename}_${coerce_bool(params.fastidious) ? '1f' : '1'}.stats2 ${basename}_${coerce_bool(params.fastidious) ? '1f' : '1'}.swarms2 ${basename}_${coerce_bool(params.fastidious) ? '1f' : '1'}_representatives.fas2 ${basename}_cleaving.log
+    touch ${basename}_${coerce_bool(params.fastidious) ? '1f' : '1'}.stats2 ${basename}_${coerce_bool(params.fastidious) ? '1f' : '1'}.swarms2 ${basename}_${coerce_bool(params.fastidious) ? '1f' : '1'}_representatives.fas2 ${basename}_${coerce_bool(params.fastidious) ? '1f' : '1'}.cleaved ${basename}_cleaving.log
     """
 }
