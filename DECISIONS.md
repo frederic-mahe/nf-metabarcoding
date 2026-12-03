@@ -424,7 +424,8 @@ allocation, i.e. `[S71]`)
 **Revises on resolution:** `[S19]` (Part A publishes into
 `params.fastq_folder`); touches `[S45]`, `[S46]`, `[S58]`, `[S59]`, and
 `[S68]`'s "the Part A-only path has no results folder yet" note
-**Status:** `proposed` — **option 2 selected (2026-06-18); spec + code pending**
+**Status:** `resolved` — option 2 (unified `--outdir`), specified as
+`[S71]` and implemented (2026-06-18; commits `30e8233`, `1353cd0`)
 
 > **Note (2026-06-18):** the `[S68]` version-capture step publishes
 > `pipeline_info/software_versions.yml` into `--results_folder`, which
@@ -956,8 +957,9 @@ schema range + `[Sxx]` + test) rather than editing the module in place.
 **Blocks:** no new `[Sxx]` (evaluates whether `[S49]`'s last-common-ancestor
 step could drop `bin/stampa_merge.py` in favour of vsearch's native
 `--lcaout` / `--lca_cutoff`)
-**Status:** `proposed` — keep `bin/stampa_merge.py` (option 1); the swap
-is not behaviour-preserving and does not simplify
+**Status:** `resolved` — option 1, keep `bin/stampa_merge.py`; the swap
+is not behaviour-preserving and does not simplify (confirmed by the
+developer, 2026-12-03)
 
 Recent vsearch versions grow a native LCA facility on `--usearch_global`
 (and `--search_exact`): `--lcaout FILENAME` writes one
