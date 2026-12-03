@@ -332,6 +332,24 @@ def per_cluster_stats(
     return new_stats
 
 
+def replaced_seeds(
+    out_cleaved_file: str,
+    new_clusters: list[dict[str, set[str]]],
+) -> None:
+    """
+    List the global seed of each cleaved cluster ([S145], D31).
+
+    carve() keys each cluster's sub-clusters with the global seed
+    first, whether or not it still leads the root sub-cluster.
+    """
+    logger.info("listing replaced global seeds")
+    with open(out_cleaved_file, "w") as cleaved_file:
+        for clusters in new_clusters:
+            print(next(iter(clusters)), file=cleaved_file)
+
+    return None
+
+
 def per_cluster_swarms(
     out_swarms_file: str,
     new_clusters_with_abundance: list[dict[str, list[tuple[str, int]]]],
@@ -483,6 +501,14 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
                              "<basename of --fasta>_<1|1f>"
                              "_representatives.fas2)")
 
+    parser.add_argument("--out-cleaved",
+                        dest="out_cleaved_file",
+                        default=None,
+                        help="output path for the list of the global "
+                             "seeds of the cleaved clusters, one per line "
+                             "(default: <basename of --fasta>_<1|1f>"
+                             ".cleaved)")
+
     return parser.parse_args(argv)
 
 
@@ -516,6 +542,12 @@ def main(argv: Optional[list[str]] = None) -> int:
         + swarm_parameters
         + "_representatives.fas2"
     )
+    out_cleaved_file = args.out_cleaved_file or (
+        os.path.splitext(fasta_file)[0]
+        + "_"
+        + swarm_parameters
+        + ".cleaved"
+    )
 
     # cleaving threshold (keystone parameter)
     percentage = args.percentage
@@ -537,6 +569,9 @@ def main(argv: Optional[list[str]] = None) -> int:
                                   new_clusters_with_abundance)
     per_cluster_swarms(out_swarms_file, new_clusters_with_abundance)
     fasta_parse(fasta_file, out_fasta_file, new_stats)
+
+    # [S145]: the global seeds the cleaved clusters replace
+    replaced_seeds(out_cleaved_file, new_clusters)
 
     return 0
 
