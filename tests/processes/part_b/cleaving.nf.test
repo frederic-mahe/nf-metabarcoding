@@ -190,4 +190,35 @@ nextflow_process {
                 "expected _1_representatives.fas2 with --fastidious='false', got: ${fas2}"
         }
     }
+
+    test("emits the list of replaced global seeds, named after the swarm suffix") {
+        // COVERAGE: [S145]
+        // The cleaver's .cleaved list (global seeds of the cleaved
+        // clusters, content pinned by test_cluster_cleaver_replaced.py)
+        // reaches chimera_detection_post_cleave through the `cleaved`
+        // emit. Its name carries <sfx> like the .fas2: _1 here.
+        tag "ci"
+        when {
+            params {
+                fastidious = false
+            }
+            process {
+                """
+                input[0] = global_clustering.out.stats   // .stats
+                input[1] = global_clustering.out.struct   // .struct
+                input[2] = global_clustering.out.swarms   // .swarms
+                input[3] = global_dereplication.out.fasta // global .fas
+                input[4] = list_all_cluster_seeds_of_size_greater_than_2.out.stats
+                input[5] = "proj_3_samples"
+                """
+            }
+        }
+        then {
+            assert process.success
+            def cleaved = process.out.cleaved.get(0)
+            assert cleaved.endsWith("proj_3_samples_1.cleaved") :
+                "expected proj_3_samples_1.cleaved with --fastidious=false, got: ${cleaved}"
+            assert file(cleaved).exists()
+        }
+    }
 }

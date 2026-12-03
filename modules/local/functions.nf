@@ -156,6 +156,16 @@ def skip_mumu_error(skip_mumu, similar) {
 }
 
 
+def samples_in_basename(basename) {
+    // [S22] (D30): the run's sample count, empty samples included
+    // ([S09]), read back from Part B's basename <project>_<N>_samples,
+    // with a _notmerged suffix on the shadow path ([S25]). The cleaver
+    // takes it as the denominator of its --percentage threshold.
+    def parts = basename.toString().tokenize('_')
+    return parts[parts.lastIndexOf('samples') - 1] as int
+}
+
+
 def few_samples_warning(n_samples, skip_mumu) {
     // [S140] (D27): with fewer than 3 samples, mumu's co-occurrence test
     // ([S43]) is met trivially, so similar OTUs get merged. Suggest

@@ -22,7 +22,8 @@ import argparse  # noqa: E402
 import logging  # noqa: E402
 import operator  # noqa: E402
 import os  # noqa: E402
-import re  # noqa: E402
+from collections import deque  # noqa: E402
+from fractions import Fraction  # noqa: E402
 from typing import Optional  # noqa: E402
 
 
@@ -36,34 +37,45 @@ logger = logging.getLogger(__name__)
 # *************************************************************************** #
 
 def per_sample_stats_parse(
-    per_sample_stats_file: str, percentage: float,
-) -> tuple[float, dict[str, int]]:
+    per_sample_stats_file: str,
+    percentage: float,
+    number_of_samples: Optional[int] = None,
+) -> tuple[Fraction, dict[str, int]]:
     """
     Map samples, OTU seeds and stats.
+
+    D30: `number_of_samples` is the run's sample count, empty samples
+    included ([S09]); when it is not given, the distinct sample names
+    of the per-sample stats are counted.
     """
     separator = "\t"
     per_sample_stats: dict[str, int] = {}
-    number_of_samples = 0
-    previous_sample = None
+    samples: set[str] = set()
 
     with open(per_sample_stats_file, "r") as stats_file:
         logger.info("parsing per-sample stats")
         for line in stats_file:
-            line = line.strip().split(separator)
-            sample, cloud, mass, seed, seed_abundance = line[0:5]
+            line = line.strip()
+            if not line:  # D30: skip blank lines
+                continue
+            sample, cloud, mass, seed, seed_abundance = (
+                line.split(separator)[0:5])
             if seed in per_sample_stats:
                 per_sample_stats[seed] += 1
             else:
                 per_sample_stats[seed] = 1
-            if sample != previous_sample:
-                previous_sample = sample
-                number_of_samples += 1
+            samples.add(sample)
+
+    if number_of_samples is None:
+        number_of_samples = len(samples)
 
     # keep only local seeds present in at least "percentage" of samples
-    threshold = percentage * number_of_samples
+    # (D30: exact decimal product, 0.07 x 100 is 7, not
+    # 7.000000000000001)
+    threshold = Fraction(str(percentage)) * number_of_samples
     logger.info(
         "cleaving threshold: %s (--percentage %s of %s samples)",
-        threshold, percentage, number_of_samples,
+        float(threshold), percentage, number_of_samples,
     )
     seeds = {k: v for k, v in per_sample_stats.items() if v >= threshold}
 
@@ -72,7 +84,7 @@ def per_sample_stats_parse(
 
 def stats_parse(
     global_stats_file: str,
-    threshold: float,
+    threshold: Fraction,
     seeds: dict[str, int],
 ) -> None:
     """
@@ -121,7 +133,6 @@ def swarms_parse(
     # with a lower total abundance. Hence, I can only rely on a search
     # through the "swarms" file to get a full list of clusters that
     # can be cleaved.
-    separator = "_|;size=|;? "  # parsing of abundance annotations
     swarms: dict[str, int] = {}
     global_seeds: dict[str, str] = {}
     seeds_set = set(seeds.keys())
@@ -130,9 +141,12 @@ def swarms_parse(
     with open(swarms_file, "r") as swarms_file:
         logger.info("parsing swarms")
         for line in swarms_file:
-            line = line.strip()
-            amplicons = re.split(separator, line)[0::2]
-            abundances = re.split(separator, line)[1::2]
+            # D30: names are parsed on ";size=" only, so a name may
+            # hold "_"
+            pairs = [token.rstrip(";").rpartition(";size=")
+                     for token in line.split()]
+            amplicons = [name for name, _, abundance in pairs]
+            abundances = [abundance for name, _, abundance in pairs]
             seed = amplicons[0]
             common = seeds_set & set(amplicons)
             if common:
@@ -147,6 +161,49 @@ def swarms_parse(
     return swarms, global_seeds
 
 
+def carve(
+    global_seed: str,
+    edges: dict[str, list[str]],
+    seeds: dict[str, int],
+) -> dict[str, set[str]]:
+    """
+    Split one cluster into sub-clusters (D30).
+
+    The struct links of the cluster, graft links included, are read as
+    undirected edges of a tree rooted at the global seed. Each amplicon
+    joins the sub-cluster of the nearest sub-seed on its path to the
+    global seed (itself if it is a sub-seed), or the global seed's
+    sub-cluster. Sub-clusters are keyed by their seed, the global seed
+    first, then the sub-seeds in the order the struct file names them.
+    Return an empty dict when the cluster holds no sub-seed other than
+    its global seed: such a cluster is not re-emitted ([S22]).
+    """
+    sub_seeds = [amplicon for amplicon in edges
+                 if amplicon in seeds and amplicon != global_seed]
+    if not sub_seeds:
+        return {}
+
+    clusters: dict[str, set[str]] = {global_seed: {global_seed}}
+    for sub_seed in sub_seeds:
+        clusters[sub_seed] = {sub_seed}
+
+    owner = {global_seed: global_seed}
+    queue = deque([global_seed])
+    while queue:
+        amplicon = queue.popleft()
+        for neighbour in edges.get(amplicon, []):
+            if neighbour in owner:
+                continue
+            if neighbour in clusters:  # a sub-seed starts its own
+                owner[neighbour] = neighbour
+            else:
+                owner[neighbour] = owner[amplicon]
+                clusters[owner[amplicon]].add(neighbour)
+            queue.append(neighbour)
+
+    return clusters
+
+
 def struct_parse(
     struct_file: str,
     seeds: dict[str, int],
@@ -154,13 +211,23 @@ def struct_parse(
 ) -> list[dict[str, set[str]]]:
     """
     carve out sub-clusters.
+
+    D29/D30: every cluster that holds a sub-seed is read to its end,
+    including the last cluster of the file, and split by carve().
     """
     separator = "\t"
     global_seeds_set = set(global_seeds.values())
-    number_of_seeds = len(seeds)
     previous_cluster_id = 0
-    clusters: dict[str, set[str]] = {}
+    global_seed = ""
+    # links of the current cluster, in file order (dicts keep it)
+    edges: dict[str, list[str]] = {}
     new_clusters: list[dict[str, set[str]]] = []
+
+    def save() -> None:
+        if global_seed in global_seeds_set:
+            clusters = carve(global_seed, edges, seeds)
+            if clusters:
+                new_clusters.append(clusters)
 
     with open(struct_file, "r") as struct_file:
         logger.info("parsing struct")
@@ -170,41 +237,19 @@ def struct_parse(
 
             # initialize per-cluster parameters
             if int(cluster_id) != previous_cluster_id:
-                if clusters:  # save previous results, if any
-                    new_clusters.append(clusters)
+                save()  # save previous results, if any
                 previous_cluster_id = int(cluster_id)
                 global_seed = father
-                has_a_local_seed = (True if global_seed in global_seeds_set
-                                    else False)
-                clusters = {}
-                if has_a_local_seed:
-                    clusters[global_seed] = {global_seed}
-
-            # stop parsing the file as soon as possible
-            if number_of_seeds == 0:
-                break
+                edges = {}
 
             # skip clusters that do not contain local seeds
-            if has_a_local_seed is False:
+            if global_seed not in global_seeds_set:
                 continue
 
-            # detect local seeds
-            if son in seeds:
-                number_of_seeds -= 1
-                clusters[son] = {son}
-                continue
+            edges.setdefault(father, []).append(son)
+            edges.setdefault(son, []).append(father)
 
-            # populate cluster (assuming a father-son link)
-            for d in clusters:
-                if father in clusters[d]:
-                    clusters[d].add(son)
-                    break
-            else:
-                # father is not in the sub-clusters (i.e. an "orphan"
-                # created by the grafting process)
-                for d in clusters:
-                    if son in clusters[d]:
-                        clusters[d].add(father)
+    save()  # D29: the last cluster of the file
 
     return new_clusters
 
@@ -227,27 +272,9 @@ def add_abundance_values(
                 swarm.append((amplicon, abundance))
             # sort amplicons by decreasing abundance value and by
             # name (fix a rare bug: a tie leading to wrong seed
-            # selection)
+            # selection); [S144]: swarm picks its seeds in the same
+            # order, so the global seed leads its root sub-cluster
             swarm.sort(key=lambda x: (-x[1], x[0]))
-
-            # # make sure original seed stays first if its a tie
-            # # (does not work) [2025-09-08 lun.]
-            # new_seed = swarm[0][0]
-            # new_abundance = swarm[0][1]
-            # index = int(new_seed[0:2], 16)
-            # is_a_local_seed = new_seed in swarms[index]
-            # # if not a local_seed, search for one in the entries
-            # # with the same abundance
-            # if not is_a_local_seed:
-            #     # find first that is a local seed
-            #     for a_tuple in swarm[1:]:
-            #         if a_tuple[1] == new_abundance:
-            #             candidate = a_tuple[0]
-            #             if candidate in swarms[int(candidate[0:2], 16)]:
-            #                 j = [a_seed[0] for a_seed in swarm].index(
-            #                     candidate)
-            #                 swarm[0], swarm[j] = swarm[j], swarm[0]
-            #                 break
 
             # the dict is keyed on the post-sort top amplicon; this
             # matches the legacy behaviour (which deepcopied then
@@ -305,6 +332,24 @@ def per_cluster_stats(
     return new_stats
 
 
+def replaced_seeds(
+    out_cleaved_file: str,
+    new_clusters: list[dict[str, set[str]]],
+) -> None:
+    """
+    List the global seed of each cleaved cluster ([S145], D31).
+
+    carve() keys each cluster's sub-clusters with the global seed
+    first, whether or not it still leads the root sub-cluster.
+    """
+    logger.info("listing replaced global seeds")
+    with open(out_cleaved_file, "w") as cleaved_file:
+        for clusters in new_clusters:
+            print(next(iter(clusters)), file=cleaved_file)
+
+    return None
+
+
 def per_cluster_swarms(
     out_swarms_file: str,
     new_clusters_with_abundance: list[dict[str, list[tuple[str, int]]]],
@@ -345,6 +390,7 @@ def fasta_parse(
         fasta[t[2]] = [t[1]]
     min_abundance = min([t[3] for t in new_stats])
     # filter the fasta file
+    fasta_file_name = fasta_file
     separator = ";size="
     with open(fasta_file, "r") as fasta_file:
         logger.info("parsing fasta file")
@@ -363,8 +409,13 @@ def fasta_parse(
             try:
                 abundance, sequence = fasta[amplicon]
             except ValueError:
-                print(amplicon, fasta[amplicon], min_abundance)
-                sys.exit(-1)
+                # D30: on stderr, so the message reaches the log
+                sys.exit(
+                    "cluster_cleaver.py: no sequence found for seed "
+                    + amplicon + " in " + fasta_file_name
+                    + " (is it sorted by decreasing abundance, with"
+                    + " one line per sequence?)"
+                )
             print(">" + amplicon + separator + str(abundance)
                   + "\n" + sequence, sep="", file=new_representatives_file)
 
@@ -412,6 +463,14 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
                              "in at least this fraction of samples "
                              "(default: 0.05, the legacy keystone value)")
 
+    parser.add_argument("--samples",
+                        dest="number_of_samples",
+                        type=int,
+                        default=None,
+                        help="number of samples of the run, empty samples "
+                             "included (default: the distinct sample "
+                             "names of --per_sample_stats)")
+
     parser.add_argument("--fastidious",
                         dest="fastidious",
                         action=argparse.BooleanOptionalAction,
@@ -441,6 +500,14 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
                              "representatives FASTA (default: "
                              "<basename of --fasta>_<1|1f>"
                              "_representatives.fas2)")
+
+    parser.add_argument("--out-cleaved",
+                        dest="out_cleaved_file",
+                        default=None,
+                        help="output path for the list of the global "
+                             "seeds of the cleaved clusters, one per line "
+                             "(default: <basename of --fasta>_<1|1f>"
+                             ".cleaved)")
 
     return parser.parse_args(argv)
 
@@ -475,13 +542,20 @@ def main(argv: Optional[list[str]] = None) -> int:
         + swarm_parameters
         + "_representatives.fas2"
     )
+    out_cleaved_file = args.out_cleaved_file or (
+        os.path.splitext(fasta_file)[0]
+        + "_"
+        + swarm_parameters
+        + ".cleaved"
+    )
 
     # cleaving threshold (keystone parameter)
     percentage = args.percentage
 
     # Parse input files
     threshold, seeds = per_sample_stats_parse(per_sample_stats_file,
-                                              percentage)
+                                              percentage,
+                                              args.number_of_samples)
     stats_parse(global_stats_file, threshold, seeds)
     swarms, global_seeds = swarms_parse(swarms_file, seeds)
     new_clusters = struct_parse(struct_file, seeds, global_seeds)
@@ -495,6 +569,9 @@ def main(argv: Optional[list[str]] = None) -> int:
                                   new_clusters_with_abundance)
     per_cluster_swarms(out_swarms_file, new_clusters_with_abundance)
     fasta_parse(fasta_file, out_fasta_file, new_stats)
+
+    # [S145]: the global seeds the cleaved clusters replace
+    replaced_seeds(out_cleaved_file, new_clusters)
 
     return 0
 

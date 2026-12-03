@@ -106,6 +106,7 @@ workflow part_B {
     chimera_detection_post_cleave(
         global_clustering.out.representatives,
         cleaving.out.representatives,
+        cleaving.out.cleaved,
         chimera_detection.out.log,
         basename
     )
@@ -251,6 +252,7 @@ workflow part_B_shadow {
     chimera_detection_post_cleave(
         representatives,
         cleaving.out.representatives,
+        cleaving.out.cleaved,
         chimera_detection.out.log,
         basename
     )

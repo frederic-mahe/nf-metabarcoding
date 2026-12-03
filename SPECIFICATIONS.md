@@ -776,7 +776,8 @@ the latter case.
   downstream). The step consumes the four swarm outputs
   (`--seeds`, `--statistics-file`, `--internal-structure`,
   `--output-file`) plus a concatenated per-sample stats file, and
-  emits an augmented `(stats, swarms, representatives)` triple.
+  emits an augmented `(stats, swarms, representatives)` triple, plus
+  the list of the global seeds it replaced (`.cleaved`, `[S145]`).
 
   `params.fastidious` (default `true`) is the single propagation
   lever for the fastidious flag: when `true`, both the upstream
@@ -793,12 +794,58 @@ the latter case.
   very large datasets where `--fastidious` is too memory- or
   time-expensive; the default preserves the higher recall of the
   fastidious pass.
+  The cluster holding the last sub-seed is cleaved like any other
+  (`D29`): the cleaver reads it to its end, whether more struct lines
+  follow it in that cluster, more clusters follow it, or neither. The
+  legacy `tmp/OTU_cleaver.py` dropped that cluster's split.
+
+  Details fixed by `D30`:
+    - **sub-seeds:** an amplicon is a sub-seed when it is a per-sample
+      cluster seed in at least `--percentage × N` samples, compared
+      exactly (no floating-point error), where `N` is the run's sample
+      count, empty samples included ([S09]); the `cleaving` process
+      passes it as `--samples`, the `N` of the `<project>_<N>_samples`
+      basename ([S25], `samples_in_basename()` in
+      `modules/local/functions.nf`). Without `--samples`, `N` is the
+      number of distinct sample names in the per-sample stats. Blank
+      lines there are skipped. A cluster's own global seed is never
+      one of its sub-seeds.
+    - **sub-clusters:** a cluster is written out only if it holds at
+      least one sub-seed. Its struct links, graft links included, are
+      read as undirected edges of a tree rooted at the global seed;
+      each amplicon joins the sub-cluster of the nearest sub-seed on
+      its path to the global seed (itself if it is a sub-seed), or
+      the global seed's sub-cluster when there is none. A sub-seed is
+      found wherever it appears in the struct file, as a son, as a
+      father, or as the target of a graft, and every amplicon of a
+      cleaved cluster is written exactly once.
+    - **errors:** amplicon names are parsed on `;size=` only; a seed
+      missing from the fasta stops the cleaver with a message on
+      stderr naming the amplicon, and a non-zero exit.
   - **Pass when:** golden-file characterization tests for
     `bin/cluster_cleaver.py` reproduce the byte-exact output of the
     legacy `tmp/OTU_cleaver.py` on a fixture covering: (a) a cluster
     that splits on a sub-seed, (b) a cluster that does not split,
     (c) a candidate sub-seed below the per-sample-presence threshold,
-    (d) a sort tie within a sub-cluster; an end-to-end run with
+    (d) a sort tie within a sub-cluster; the cleaver splits a cluster
+    whose sub-seed is on the last line of the struct file, and a
+    cluster with a further member after its sub-seed's line, the
+    member following its father into the sub-seed's sub-cluster
+    (`D29`); unit tests show (`D30`): a sub-seed that is a graft
+    target keeps every amplicon of its cluster in the output; a
+    sub-seed met only as a father is split off; a cluster whose only
+    per-sample seed is its global seed is not written out; nested
+    sub-seeds and several sub-seeds in one cluster each get their
+    sub-cluster; a seed exactly at the threshold is kept (7 of 100 at
+    `--percentage 0.07`); empty samples count in the denominator
+    through `--samples`; ungrouped per-sample rows and blank lines do
+    not change the count; names holding `_` are cleaved; a fasta
+    lacking a seed exits non-zero with the amplicon named on stderr;
+    the occurrence table built from the original and cleaved files
+    counts every read once (each row's `total` equals the sum of its
+    sample columns, and the totals sum to the read count);
+    `samples_in_basename` returns `N` for regular and `_notmerged`
+    basenames; an end-to-end run with
     `--fastidious false` completes successfully and `cleaving`
     publishes `<basename>_1_representatives.fas2` (not the `_1f`
     variant).
@@ -938,7 +985,8 @@ the latter case.
 - `[S37]` Part B's `chimera_detection_post_cleave` re-runs uchime_denovo on
   the concatenation of pre-cleave and cleaved representatives
   (`<basename>_1f_representatives.fas` from `[S32]` plus
-  `<basename>_1f_representatives.fas2` from `[S22]`). The
+  `<basename>_1f_representatives.fas2` from `[S22]`), less the
+  global seeds of the cleaved clusters (`[S145]`). The
   `--minsize` filter is dynamic: it drops to the smallest size
   observed in the cleaved file (so newly cleaved low-abundance
   clusters are still searched for chimeras), but never goes below
@@ -1283,6 +1331,59 @@ with every other, and mumu merges distinct strains or species. See
     `null` and the warning line, at most 73 characters, for a set
     value.
 
+- `[S143]` single-nucleotide resolution (`README`, `D29`): two
+  amplicons one substitution apart are reported as two OTUs when each
+  dominates a different sample. Global `swarm` (`d = 1`, [S32]) puts
+  them in one cluster; cleaving ([S22]) splits the less abundant one
+  off, because it is a per-sample cluster seed in enough samples
+  (`--percentage`); mumu ([S43]) keeps both, because the would-be
+  child outnumbers its parent in one sample.
+  - **Pass when:** a Part A → Part B run on two single-end samples
+    (`tests/data/single_nucleotide`), A = 10 reads and B = 4 in
+    `sample1`, A = 5 and B = 10 in `sample2`, A and B one
+    substitution apart, publishes an occurrence table with exactly two
+    OTUs: A with counts (10, 5) and B with (4, 10); the same run with
+    `--percentage 0.6` (B is a per-sample seed in 1 of 2 samples, below
+    the threshold) publishes one OTU, A, with counts (14, 15).
+
+- `[S144]` a cleaved sub-cluster ([S22]) is led by its most abundant
+  member, ties broken by name (`D30`, item 1): the order swarm uses to
+  pick its seeds, so with swarm's output the global seed leads the root
+  sub-cluster. A sub-seed tied with a member that sorts first by name,
+  or outnumbered by a grafted member, does not lead. `.stats2` (seed
+  and seed abundance), `.swarms2` (first amplicon) and `.fas2` (header)
+  name the same amplicon. In the filtered occurrence table ([S35]),
+  each sub-cluster gives one row under its leader, and the run-wide
+  cluster's row does not survive, whether the root sub-cluster keeps
+  the global seed's name (its row is replaced) or not (it is dropped).
+  - **Pass when:** a sub-seed tied with a member sorting first by name
+    and a sub-seed outnumbered by a grafted member are not the leader
+    in any of the three files, nor is a global seed tied with a
+    grafted member sorting first by name; through
+    `build_filtered_contingency_table.py`, a cleaved cluster gives one
+    row per sub-cluster, with the reads of its members only, in both
+    root cases.
+
+- `[S145]` the post-cleave chimera search ([S37]) sees one record per
+  final OTU (`D31`). The cleaver ([S22]) writes
+  `<basename>_<sfx>.cleaved`, the global seed of each cluster it
+  cleaved, one name per line, in struct-file order, whether or not
+  the root sub-cluster keeps that name (empty when nothing is
+  cleaved). `chimera_detection_post_cleave` drops those records from
+  the pre-cleave representatives before it adds the `.fas2`, so a
+  cleaved cluster enters uchime only as its sub-clusters, with their
+  own abundances. The legacy pipeline kept the run-wide record at the
+  cluster's full mass, which can make it a parent of a sequence that
+  none of the final OTUs is abundant enough to parent.
+  `build_occurrence_table` is unchanged: it already skips the replaced
+  seeds ([S144]).
+  - **Pass when:** the cleaver lists the global seed of each cleaved
+    cluster, in struct order, including one whose root sub-cluster is
+    led by another member, and writes an empty list when it cleaves
+    nothing; with pre-cleave `pp` (20 reads), `gg` (10) and `qq` (3),
+    `qq` a chimera of `gg` and `pp`, and `gg` cleaved into `gg` (5),
+    `bb` (3) and `cc` (2), the `.uchime2` flags `qq` `N` and has a
+    single `gg` row, of size 5.
 
 ### Optional post-mumu re-clustering (divergent markers)
 

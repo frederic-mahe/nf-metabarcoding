@@ -58,8 +58,9 @@ nextflow_process {
                 empty_fas2.text = ""
                 input[0] = global_clustering.out.representatives
                 input[1] = file(empty_fas2.toString())
-                input[2] = chimera_detection.out.log
-                input[3] = "proj_3_samples"
+                input[2] = file(workDir.resolve("none.cleaved").tap { it.text = "" }.toString())
+                input[3] = chimera_detection.out.log
+                input[4] = "proj_3_samples"
                 """
             }
         }
@@ -108,8 +109,9 @@ ACACACACAC
 '''
                 input[0] = global_clustering.out.representatives
                 input[1] = file(fas2.toString())
-                input[2] = chimera_detection.out.log
-                input[3] = "proj_3_samples"
+                input[2] = file(workDir.resolve("none.cleaved").tap { it.text = "" }.toString())
+                input[3] = chimera_detection.out.log
+                input[4] = "proj_3_samples"
                 """
             }
         }
@@ -140,8 +142,9 @@ ACACACACAC
                 """
                 input[0] = global_clustering.out.representatives
                 input[1] = file("\${projectDir}/tests/data/part_b/big_cleaved.fas2")
-                input[2] = chimera_detection.out.log
-                input[3] = "proj_3_samples"
+                input[2] = file(workDir.resolve("none.cleaved").tap { it.text = "" }.toString())
+                input[3] = chimera_detection.out.log
+                input[4] = "proj_3_samples"
                 """
             }
         }
@@ -149,6 +152,55 @@ ACACACACAC
             assert process.success :
                 "[S81] the sort|head minsize computation must be SIGPIPE-safe on large cleaved input"
             assert file(process.out.uchime.get(0)).exists()
+        }
+    }
+
+    test("a cleaved cluster's run-wide seed does not reach uchime") {
+        // COVERAGE: [S145]
+        // D31's reproduction: qq is the first half of gg joined to the
+        // second half of pp. The run-wide gg (10 reads) would parent qq
+        // (3 reads, abskew 2), but gg was cleaved into gg (5), bb (3)
+        // and cc (2): no final OTU but pp holds twice qq's reads, so qq
+        // is not a chimera. cc keeps the dynamic --minsize at 2, so qq
+        // is searched.
+        tag "ci"
+        when {
+            process {
+                """
+                def pre = workDir.resolve("pre.fas")
+                pre.text = '''>pp;size=20
+GGAACCCTTTCAGACGATAATACGCAGCTCTAACCGCAACCTCATGCTCGTTACAGGCAGACAAGAGGAATTCCGATAGAACAGACCTTCAAGAGTCGCGCTATAACGGCAAACTTCTCG
+>gg;size=10
+TATAGTGAGCAGTAGGGTCGATACACATTTGTGTACTGTCGCGATTCACTTTGACTCGGATCAAAAGCTACACGCCTATATCCTGAGCATTAAGAGATGCTTAGAACCGAGCGATTCCTT
+>qq;size=3
+TATAGTGAGCAGTAGGGTCGATACACATTTGTGTACTGTCGCGATTCACTTTGACTCGGAACAAGAGGAATTCCGATAGAACAGACCTTCAAGAGTCGCGCTATAACGGCAAACTTCTCG
+'''
+                def fas2 = workDir.resolve("toy.fas2")
+                fas2.text = '''>gg;size=5
+TATAGTGAGCAGTAGGGTCGATACACATTTGTGTACTGTCGCGATTCACTTTGACTCGGATCAAAAGCTACACGCCTATATCCTGAGCATTAAGAGATGCTTAGAACCGAGCGATTCCTT
+>bb;size=3
+TATAGTGAGCAGTAGGGTCGATACACATTTGTGTACTGTCGCGATTCACTTTGACTCGGATCAAAAGCTACACGCCTATATCCTGAGCATTAAGAGATGCATAGAACCGAGCGATTCCTT
+>cc;size=2
+TATAGTGAGCAGTAGGGTCGCTACACATTTGTGTACTGTCGCGATTCACTTTGACTCGGATCAAAAGCTACACGCCTATATCCTGAGCATTAAGAGATGCTTAGAACCGAGCGATTCCTT
+'''
+                def replaced = workDir.resolve("toy.cleaved")
+                replaced.text = "gg\\n"
+                input[0] = file(pre.toString())
+                input[1] = file(fas2.toString())
+                input[2] = file(replaced.toString())
+                input[3] = chimera_detection.out.log
+                input[4] = "proj_3_samples"
+                """
+            }
+        }
+        then {
+            assert process.success
+            def rows = path(process.out.uchime.get(0)).readLines()*.split("\t")
+            def verdicts = rows.collectEntries { [(it[1]): it[17]] }
+            assert verdicts["qq;size=3"] == "N" :
+                "qq must not be flagged: its only parent abundant enough is pp, got:\n${rows*.join("\t").join("\n")}"
+            assert rows.findAll { it[1].startsWith("gg;") }*.getAt(1) == ["gg;size=5"] :
+                "the run-wide gg;size=10 must not reach uchime"
         }
     }
 }

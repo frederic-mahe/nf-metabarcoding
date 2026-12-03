@@ -23,6 +23,7 @@ process chimera_detection_post_cleave {
     input:
     path representatives           // pre-cleave: <basename>_1f_representatives.fas
     path cleaved_representatives   // cleaver:    <basename>_1f_representatives.fas2
+    path replaced_seeds            // cleaver:    <basename>_<sfx>.cleaved ([S145])
     path pre_cleave_log            // chimera_detection's stderr (<basename>_1f_representatives.log)
     val basename
 
@@ -48,7 +49,20 @@ process chimera_detection_post_cleave {
         lowest=!{params.chimera_minsize}
     fi
 
-    cat !{representatives} !{cleaved_representatives} | \
+    # [S145] (D31): drop the run-wide record of each cleaved cluster,
+    # so uchime sees it only as its sub-clusters (the .fas2). The list
+    # may be empty, so it is recognised by name (FILENAME), not by
+    # `NR == FNR`, which would also hold for the fasta.
+    awk '
+        FILENAME == ARGV[1] { replaced[$1] = 1 ; next }
+        /^>/ {
+            name = substr($0, 2)
+            sub(/;size=.*/, "", name)
+            keep = ! (name in replaced)
+        }
+        keep
+    ' !{replaced_seeds} !{representatives} | \
+        cat - !{cleaved_representatives} | \
         vsearch \
             --sortbysize - \
             --sizein \

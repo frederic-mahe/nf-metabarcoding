@@ -1,4 +1,4 @@
-include { log_dir; coerce_bool } from '../functions.nf'
+include { log_dir; coerce_bool; samples_in_basename } from '../functions.nf'
 
 
 process cleaving {
@@ -31,6 +31,7 @@ process cleaving {
     path "${basename}_${coerce_bool(params.fastidious) ? '1f' : '1'}.stats2",               emit: stats
     path "${basename}_${coerce_bool(params.fastidious) ? '1f' : '1'}.swarms2",              emit: swarms
     path "${basename}_${coerce_bool(params.fastidious) ? '1f' : '1'}_representatives.fas2", emit: representatives
+    path "${basename}_${coerce_bool(params.fastidious) ? '1f' : '1'}.cleaved",              emit: cleaved  // [S145]
     path "${basename}_cleaving.log",                                          emit: log
 
     shell:
@@ -43,12 +44,13 @@ process cleaving {
         --swarms ${swarms} \\
         --fasta ${global_fasta} \\
         --percentage ${params.percentage} \\
+        --samples ${samples_in_basename(basename)} \\
         ${fastidious_flag} \\
         2> ${basename}_cleaving.log
     """
 
     stub:
     """
-    touch ${basename}_${coerce_bool(params.fastidious) ? '1f' : '1'}.stats2 ${basename}_${coerce_bool(params.fastidious) ? '1f' : '1'}.swarms2 ${basename}_${coerce_bool(params.fastidious) ? '1f' : '1'}_representatives.fas2 ${basename}_cleaving.log
+    touch ${basename}_${coerce_bool(params.fastidious) ? '1f' : '1'}.stats2 ${basename}_${coerce_bool(params.fastidious) ? '1f' : '1'}.swarms2 ${basename}_${coerce_bool(params.fastidious) ? '1f' : '1'}_representatives.fas2 ${basename}_${coerce_bool(params.fastidious) ? '1f' : '1'}.cleaved ${basename}_cleaving.log
     """
 }

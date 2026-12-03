@@ -1,0 +1,35 @@
+nextflow_function {
+
+    name "samples_in_basename"
+    script "modules/local/functions.nf"
+    function "samples_in_basename"
+
+    // [S22] (D30): the cleaver's threshold is a fraction of the run's
+    // sample count, empty samples included ([S09]). Part B's basename
+    // carries that count: <project>_<N>_samples, with a _notmerged
+    // suffix on the shadow path ([S25]). Input: basename.
+
+    test("regular basename") {
+        // COVERAGE: [S22]
+        tag "ci"
+        when { function { """
+            input[0] = "IRIS_V4_2026_40_samples"
+        """ } }
+        then {
+            assert function.success
+            assert function.result == 40
+        }
+    }
+
+    test("shadow basename") {
+        // COVERAGE: [S22]
+        tag "ci"
+        when { function { """
+            input[0] = "proj_3_samples_notmerged"
+        """ } }
+        then {
+            assert function.success
+            assert function.result == 3
+        }
+    }
+}

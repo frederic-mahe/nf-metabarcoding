@@ -61,6 +61,28 @@ version here must match `manifest.version` in
   taxonomic assignment, but logs a warning: leave it unset, the memory
   now follows the reference file (`D28`, `[S142]`).
 
+### Fixed
+
+- Cleaving now splits the cluster that holds the last sub-seed. The
+  cleaver used to stop reading before saving that cluster, so in most
+  runs one sub-seed stayed merged into its global seed: two amplicons
+  one nucleotide apart, each dominant in a different sample, came out
+  as one OTU (`D29`, `[S22]`, `[S143]`).
+- Cleaving (`D30`, `[S22]`):
+  - a sub-seed is no longer lost when it is the target of a graft or
+    appears only as a father in the struct file (possible with
+    `--min_cluster_size` at most 1); before, one amplicon could drop
+    out of the cleaved cluster, and the occurrence table's `total` no
+    longer matched its sample columns;
+  - a cluster without a real sub-seed is no longer written out
+    unsplit;
+  - `--percentage` now counts every sample of the run, empty ones
+    included, and a seed exactly at the threshold is kept
+    (`0.07 × 100` was `7.000000000000001`);
+  - amplicon names holding `_` are cleaved, blank lines in the
+    per-sample stats are skipped, and a missing seed sequence is
+    reported in the cleaving log.
+
 ## [0.8.0] - 2026-11-04
 
 ### Added

@@ -1620,3 +1620,138 @@ Questions:
    existing `assign_taxonomy_*` process tests.
 
 Specified as `[S79]` (amended), `[S141]` and `[S142]`.
+
+
+## D29 — Cluster cleaver loses the cluster of the last sub-seed
+
+**Blocks:** a change to `[S22]`; `[S143]`. Related: `[S32]`.
+**Status:** `resolved` — found while writing `[S143]`, fix requested
+by the developer (2026-12-02).
+
+`bin/cluster_cleaver.py` (`struct_parse`) stops reading the struct
+file as soon as it has met every sub-seed: on the line after the last
+one, it checks `number_of_seeds == 0` and breaks **before** the
+current cluster is saved. A cluster is saved only when the next
+cluster starts. So the cluster holding the last sub-seed (in struct
+order) is cleaved only if that sub-seed is its last struct line and
+another cluster follows; a cluster at the end of the file is never
+saved. In practice, a run usually loses one cleaved cluster: its
+sub-seed stays merged into the global seed.
+
+Reproduction (2026-12-02): two single-end samples, amplicons A and B
+one substitution apart, A dominant in sample 1 and B in sample 2.
+`swarm` puts both in one global cluster, the cleaver selects B (a
+per-sample seed in 1 of 2 samples), and the occurrence table still
+has one OTU. With one unrelated cluster appended to the struct file,
+the split appears.
+
+The legacy `OTU_cleaver.py` behaves the same way, and `[S22]` asks for
+its byte-exact output. The golden fixture of
+`tests/python/test_cluster_cleaver.py` avoids the bug on purpose
+(clusters Z and W).
+
+**Resolution (2026-12-02):** fix it. `struct_parse` saves the current
+cluster before it stops reading, and saves the last cluster at the end
+of the file. It stops only at a cluster transition once every sub-seed
+has been met, so the cluster of the last sub-seed is read to its end.
+`[S22]` keeps the legacy output for every input the legacy handled
+correctly (the golden fixture), and adds the two cases above.
+`[S143]` pins the end-to-end consequence.
+
+
+## D30 — Cluster cleaver audit
+
+**Blocks:** a change to `[S22]`; `[S144]`. Related: `D29`, `[S09]`,
+`[S25]`, `[S17]`.
+**Status:** `resolved` (developer: items 2 to 6 on 2026-12-02,
+item 1 on 2026-12-03).
+
+A coverage audit of `bin/cluster_cleaver.py` (2026-12-02: real
+`swarm`/`vsearch` inputs, 900 random cases plus hand-made ones, run
+through `build_filtered_contingency_table.py`) found no lost or
+double-counted read with default settings, and these defects:
+
+1. **Representative of a sub-cluster (B1, B2).** Members are sorted by
+   decreasing abundance, then name, and the first one becomes the
+   seed. A member that ties with the sub-seed and sorts first by name,
+   or a grafted amplicon more abundant than the sub-seed, takes its
+   place (15 of 900 random cases). The tables stay correct; the OTU
+   takes the name and sequence of an amplicon that did not define the
+   split. **Decision (2026-12-03):** keep that order, the most
+   abundant member leads, ties broken by name (`[S144]`). swarm picks
+   its seeds by decreasing abundance, then name (checked with swarm
+   3.1.7), so the global seed always leads its root sub-cluster; it
+   can lose only to a grafted member tied with it, which needs a
+   global seed of at most 2 reads. A first decision (2026-12-02: the
+   sub-seed always leads) was dropped: it changed golden cluster F,
+   which the developer kept untouched. A sub-seed can tie with a
+   member that sorts first by name in real swarm output (gg 40, ff 6
+   one difference away, bb 6 one difference from ff only): bb leads.
+   `build_filtered_contingency_table.py` keys OTUs by name, cleaved
+   files last: a root sub-cluster that keeps the global seed's name
+   replaces the run-wide row, otherwise that row has no reads left and
+   is skipped; tested in `[S144]`.
+2. **Graft target that is a sub-seed (B3).** With `--min_cluster_size
+   0`, a sub-seed that is the target of a graft is met twice as a son:
+   its sub-cluster is reset and the light swarm's seed is lost from
+   the output, so `total` no longer matches the sample columns.
+   **Fix.**
+3. **Sub-seed met only as a father (B4).** With `--min_cluster_size`
+   at most 1, a light swarm's seed that is a sub-seed is never a son,
+   so it is never detected. **Fix.**
+4. **Clusters re-emitted without a split (B5).** A global seed that
+   is also a per-sample seed can stay in the sub-seed list; its
+   cluster is then written out whole, contrary to `[S22]`. **Fix:**
+   only clusters with at least one sub-seed other than their global
+   seed are written out.
+5. **Threshold denominator (B6).** The threshold counted only samples
+   with per-sample rows (empty samples left out), counted them as
+   changes of sample name between lines, and compared a float product
+   (`0.07 × 100 = 7.000000000000001` rejects 7 of 100). **Fix:** the
+   denominator is the run's sample count, empty samples included
+   (`[S09]`), passed as `--samples` (the `N` of the basename, `[S25]`);
+   without `--samples`, the number of distinct sample names; the
+   comparison is exact.
+6. **Robustness (B7).** A fasta problem was reported on stdout (lost
+   from the log); a blank line in the per-sample stats crashed; an
+   amplicon name holding `_` silently disabled cleaving. **Fix:**
+   message on stderr and non-zero exit; blank lines skipped; names
+   parsed on `;size=` only.
+
+**Resolution of items 2 to 4:** sub-clusters are built from the
+cluster's tree, its struct links (graft links included) read as
+undirected edges: each amplicon joins the sub-cluster of the nearest
+sub-seed on its path to the global seed, itself if it is a sub-seed,
+the global seed's otherwise. This gives the same result as the former
+father-son walk on every tree it handled, regardless of line order.
+
+
+
+## D31 — Post-cleave chimera search sees stale run-wide seeds
+
+**Blocks:** `[S145]`. Related: `[S22]`, `[S37]`, `[S144]`, `D30`.
+**Status:** `resolved` — found while auditing the cleaver, fix
+approved by the developer (2026-12-03).
+
+`chimera_detection_post_cleave` runs uchime_denovo on the pre-cleave
+representatives plus the cleaver's `.fas2`. A cleaved cluster is then
+present twice: its run-wide representative, at the mass of the whole
+cluster, and its sub-clusters, at their own masses. The run-wide
+record does not become an OTU (`[S144]`), but uchime can still use it
+as a parent, at an abundance no final OTU has.
+
+Reproduction (2026-12-03, vsearch, default `--abskew 2`): pre-cleave
+`pp` (20 reads), `gg` (10) and `qq` (3), `qq` the first half of `gg`
+joined to the second half of `pp`; `gg` cleaved into `gg` (5), `bb`
+(3) and `cc` (2). With the run-wide `gg;size=10` in the input, `qq` is
+flagged `Y`; without it, `N` (no final OTU but `pp` holds at least
+twice `qq`'s reads). The legacy pipeline behaves the same way.
+
+**Resolution (2026-12-03):** the cleaver also writes
+`<basename>_<sfx>.cleaved`, the global seed of each cluster it
+cleaved; `chimera_detection_post_cleave` drops those records from the
+pre-cleave representatives before adding the `.fas2`. The list names
+the global seed even when the root sub-cluster is led by another
+member (`[S144]`), which a match on the `.fas2` names would miss.
+`build_occurrence_table` stays as it is: it already skips the
+replaced seeds (developer, 2026-12-03).
