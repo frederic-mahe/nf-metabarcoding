@@ -9,6 +9,8 @@ version here must match `manifest.version` in
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-03
+
 ### Added
 
 - Part B now warns when the occurrence-table filter keeps no cluster
@@ -82,6 +84,17 @@ version here must match `manifest.version` in
   - amplicon names holding `_` are cleaved, blank lines in the
     per-sample stats are skipped, and a missing seed sequence is
     reported in the cleaving log.
+- A cleaved sub-cluster is now led by its most abundant member, ties
+  broken by name, the order swarm uses for its seeds. The
+  sub-cluster's `.stats2`, `.swarms2` and `.fas2` records name that
+  amplicon, and the occurrence table gives one row per sub-cluster in
+  place of the run-wide cluster's row (`D30`, `[S144]`).
+- The post-cleave chimera search no longer sees the run-wide
+  representative of a cleaved cluster, only its sub-clusters, each
+  with its own abundance. That representative, at the mass of the
+  whole cluster, could be picked as the parent of a chimera that no
+  final OTU is abundant enough to parent. The cleaver lists the
+  replaced seeds in `<basename>_<sfx>.cleaved` (`D31`, `[S145]`).
 
 ## [0.8.0] - 2026-11-04
 
