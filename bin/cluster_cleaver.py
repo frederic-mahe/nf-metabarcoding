@@ -272,27 +272,9 @@ def add_abundance_values(
                 swarm.append((amplicon, abundance))
             # sort amplicons by decreasing abundance value and by
             # name (fix a rare bug: a tie leading to wrong seed
-            # selection)
+            # selection); [S144]: swarm picks its seeds in the same
+            # order, so the global seed leads its root sub-cluster
             swarm.sort(key=lambda x: (-x[1], x[0]))
-
-            # # make sure original seed stays first if its a tie
-            # # (does not work) [2025-09-08 lun.]
-            # new_seed = swarm[0][0]
-            # new_abundance = swarm[0][1]
-            # index = int(new_seed[0:2], 16)
-            # is_a_local_seed = new_seed in swarms[index]
-            # # if not a local_seed, search for one in the entries
-            # # with the same abundance
-            # if not is_a_local_seed:
-            #     # find first that is a local seed
-            #     for a_tuple in swarm[1:]:
-            #         if a_tuple[1] == new_abundance:
-            #             candidate = a_tuple[0]
-            #             if candidate in swarms[int(candidate[0:2], 16)]:
-            #                 j = [a_seed[0] for a_seed in swarm].index(
-            #                     candidate)
-            #                 swarm[0], swarm[j] = swarm[j], swarm[0]
-            #                 break
 
             # the dict is keyed on the post-sort top amplicon; this
             # matches the legacy behaviour (which deepcopied then
