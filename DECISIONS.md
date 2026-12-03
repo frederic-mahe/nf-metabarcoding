@@ -1663,8 +1663,8 @@ correctly (the golden fixture), and adds the two cases above.
 
 **Blocks:** a change to `[S22]`; `[S144]`. Related: `D29`, `[S09]`,
 `[S25]`, `[S17]`.
-**Status:** `open` for item 1 only (golden test, see below);
-`resolved` for items 2 to 6 (developer, 2026-12-02).
+**Status:** `resolved` (developer: items 2 to 6 on 2026-12-02,
+item 1 on 2026-12-03).
 
 A coverage audit of `bin/cluster_cleaver.py` (2026-12-02: real
 `swarm`/`vsearch` inputs, 900 random cases plus hand-made ones, run
@@ -1677,13 +1677,20 @@ double-counted read with default settings, and these defects:
    or a grafted amplicon more abundant than the sub-seed, takes its
    place (15 of 900 random cases). The tables stay correct; the OTU
    takes the name and sequence of an amplicon that did not define the
-   split. **Decision:** the sub-seed always leads its sub-cluster, and
-   the global seed its root sub-cluster; the other members follow by
-   decreasing abundance, then name (`[S144]`). **Open:** this changes
-   the expected output of cluster F in the golden test
-   (`tests/python/test_cluster_cleaver.py`), which the developer
-   chose to keep untouched for now; `[S144]` stays blocked until the
-   developer decides on that test.
+   split. **Decision (2026-12-03):** keep that order, the most
+   abundant member leads, ties broken by name (`[S144]`). swarm picks
+   its seeds by decreasing abundance, then name (checked with swarm
+   3.1.7), so the global seed always leads its root sub-cluster; it
+   can lose only to a grafted member tied with it, which needs a
+   global seed of at most 2 reads. A first decision (2026-12-02: the
+   sub-seed always leads) was dropped: it changed golden cluster F,
+   which the developer kept untouched. A sub-seed can tie with a
+   member that sorts first by name in real swarm output (gg 40, ff 6
+   one difference away, bb 6 one difference from ff only): bb leads.
+   `build_filtered_contingency_table.py` keys OTUs by name, cleaved
+   files last: a root sub-cluster that keeps the global seed's name
+   replaces the run-wide row, otherwise that row has no reads left and
+   is skipped; tested in `[S144]`.
 2. **Graft target that is a sub-seed (B3).** With `--min_cluster_size
    0`, a sub-seed that is the target of a graft is met twice as a son:
    its sub-cluster is reset and the light swarm's seed is lost from

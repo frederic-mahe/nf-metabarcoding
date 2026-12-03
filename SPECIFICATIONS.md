@@ -1344,18 +1344,23 @@ with every other, and mumu merges distinct strains or species. See
     `--percentage 0.6` (B is a per-sample seed in 1 of 2 samples, below
     the threshold) publishes one OTU, A, with counts (14, 15).
 
-- `[S144]` the representative of a cleaved sub-cluster ([S22]) is the
-  sub-seed that defined it, and the global seed for the root
-  sub-cluster, even when another member ties with it or outnumbers it
-  (`D30`, item 1); the other members follow by decreasing abundance,
-  then name. `.stats2` (seed and seed abundance), `.swarms2` (first
-  amplicon) and `.fas2` (header) name the same amplicon.
-  - **Pass when:** a sub-cluster whose sub-seed ties with a member
-    sorting first by name is led by the sub-seed in all three files,
-    and so is a sub-cluster where a grafted member outnumbers the
-    sub-seed, and a root sub-cluster where a grafted member ties with
-    the global seed.
-
+- `[S144]` a cleaved sub-cluster ([S22]) is led by its most abundant
+  member, ties broken by name (`D30`, item 1): the order swarm uses to
+  pick its seeds, so with swarm's output the global seed leads the root
+  sub-cluster. A sub-seed tied with a member that sorts first by name,
+  or outnumbered by a grafted member, does not lead. `.stats2` (seed
+  and seed abundance), `.swarms2` (first amplicon) and `.fas2` (header)
+  name the same amplicon. In the filtered occurrence table ([S35]),
+  each sub-cluster gives one row under its leader, and the run-wide
+  cluster's row does not survive, whether the root sub-cluster keeps
+  the global seed's name (its row is replaced) or not (it is dropped).
+  - **Pass when:** a sub-seed tied with a member sorting first by name
+    and a sub-seed outnumbered by a grafted member are not the leader
+    in any of the three files, nor is a global seed tied with a
+    grafted member sorting first by name; through
+    `build_filtered_contingency_table.py`, a cleaved cluster gives one
+    row per sub-cluster, with the reads of its members only, in both
+    root cases.
 
 ### Optional post-mumu re-clustering (divergent markers)
 
