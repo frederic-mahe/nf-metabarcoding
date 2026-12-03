@@ -9,6 +9,8 @@ version here must match `manifest.version` in
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-03
+
 ### Added
 
 - Part B now warns when the occurrence-table filter keeps no cluster
