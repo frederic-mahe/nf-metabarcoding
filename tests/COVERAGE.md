@@ -25,7 +25,7 @@ coverage gate (`bash tests/coverage-gate.sh`) checks that every
 | `[S02]`| each part can be run separately or all at once; the five input-mode selectors are mutually exclusive | `tests/main.nf.test`                            | done    | —          |
 | `[S03]`| paired-end or single-end, compressed (gz/bz2) or uncompressed input        | `tests/processes/part_a/merge_fastq_pairs.nf.test`, `tests/main.nf.test` | done | — |
 | `[S04]`| unmerged paired reads → shadow pipeline (A-padded join, no mask round-trip)| `tests/processes/part_a/merge_fastq_pairs.nf.test`, `tests/processes/part_a/join_notmerged.nf.test`, `tests/main.nf.test` | done   | D15, D16   |
-| `[S05]`| unmerged clusters appear in occurrence table with per-sample marker        | —                                               | blocked | D01, D02   |
+| `[S05]`| unmerged-pair clusters are marked by the `_notmerged` suffix: sample columns `<sampleId>_notmerged` of the separate `<basename>_notmerged_table.tsv`, never in the regular table | `tests/main.nf.test`                            | done    | D02        |
 
 
 ## Workflow requirements

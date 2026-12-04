@@ -848,8 +848,6 @@ test. Summary at the time of writing:
 
 ### Planned / not yet done
 - Two-table occurrence output (`--split-occurrence-table`, `[S15]`)
-- Per-sample marker for unmerged-pair clusters (`[S05]`, blocked on
-  [`DECISIONS.md`](DECISIONS.md) D02)
 - Multiplexed-input subworkflow (demultiplexing is out of scope,
   `[S16]`)
 - Reference database auto-deduction from primers
