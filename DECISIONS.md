@@ -286,7 +286,9 @@ per-sample counts, rebuilds the single table or reads the long form.
   `<basename>_occurrences.tsv` sibling, found by name; no new
   input-mode flag ([S02]). Assignment needs only the metadata
   columns, so a missing `_occurrences.tsv` is ignored (developer,
-  2026-12-04).
+  2026-12-04). `--split_occurrence_table` and the file name must agree,
+  and the structure of the `_clusters.tsv`, the only file read, is
+  checked (13 metadata columns) (developer, 2026-12-04).
 - **shadow pair:** found by name, as in `[S62]`:
   `<basename>_notmerged_clusters.tsv` next to the regular file runs
   shadow Part C on it.

@@ -1766,11 +1766,20 @@ from placeholder values to real taxonomic assignments.
     - **end-to-end** (Part B then Part C in the same run, regular and
       shadow paths): with `--split_occurrence_table`, Part C reads
       Part B's `_clusters.tsv` instead of the single table;
-    - **standalone**: when the file named by `--occurrence_table`
-      ends with `_clusters.tsv`; `<basename>` is the file name minus
-      that suffix. `--split_occurrence_table` plays no part here: the
-      file name alone selects the mode. Any other name is read as a
-      single table, as before ([S48]).
+    - **standalone**: with `--split_occurrence_table`, the file named
+      by `--occurrence_table` must end with `_clusters.tsv`, and
+      `<basename>` is the file name minus that suffix. Flag and file
+      name must agree: the flag with any other name, or a
+      `_clusters.tsv` without the flag, stops the run at startup with
+      a message naming `--split_occurrence_table` and the file.
+      Without the flag, any other name is read as a single table, as
+      before ([S48]).
+    - **structure check**: in split mode, the `_clusters.tsv` read by
+      Part C must have exactly the 13 metadata columns of `[S15]`
+      (header names and order) on its header line and 13 fields on
+      every row; otherwise the run stops, before any assignment, with
+      an error naming the file and the expected 13 metadata columns.
+      Only that file is checked, since it is the only one read.
 
   In split mode the extraction ([S48]) and the splice ([S51]) work on
   the 13 metadata columns as they do on the single table, and Part C
@@ -1790,14 +1799,20 @@ from placeholder values to real taxonomic assignments.
     `--split_occurrence_table` publishes `<basename>_clusters_assigned.tsv`
     and no `_table_assigned.tsv`, with the assigned taxonomy in the
     `taxonomy` column; a standalone Part C run with
-    `--occurrence_table <basename>_clusters.tsv` and no
-    `_occurrences.tsv` next to it publishes
-    `<basename>_clusters_assigned.tsv`; with
+    `--occurrence_table <basename>_clusters.tsv`,
+    `--split_occurrence_table` and no `_occurrences.tsv` next to it
+    publishes `<basename>_clusters_assigned.tsv`; with
     `<basename>_notmerged_clusters.tsv` next to it, `--recover_unmerged`
     and `--reference_dataset_sintax`, it also publishes
     `<basename>_notmerged_clusters_assigned.tsv`; with
     `--majority_assignment`, it publishes
-    `<basename>_taxonomy_stampa_majority.tsv`.
+    `<basename>_taxonomy_stampa_majority.tsv`; a header-only
+    `_clusters.tsv` gives a header-only `_clusters_assigned.tsv`; the
+    flag with a `_table.tsv`, or a `_clusters.tsv` without the flag,
+    fails at startup naming `--split_occurrence_table`; a
+    `_clusters.tsv` with 14 header columns, or with a 12-field row,
+    fails naming the file and `13 metadata columns`, and runs no
+    assignment.
 - `[S52]` **Retired.** Was: Part A's `filter_and_convert_to_fasta`
   normalised every `U`/`u` to `T`/`t` to defend the shadow Part B
   U-masking scheme. With the A-padding redesign ([S04] / [S63]),
