@@ -113,10 +113,12 @@ workflow from_fasta {
     // the same per-sample file-naming convention applies to both paths.
     //
     // When --reference_dataset is also set, Part C is wired onto the
-    // regular path so the table_assigned.tsv lands alongside the Part B
-    // outputs. Shadow taxonomy ([S50]) is wired via the sibling
-    // workflow `part_C_shadow` on `part_B_shadow.out.table` — DSL2
-    // allows two distinct sub-workflows in the same scope.
+    // regular path so the table_assigned.tsv (or, with
+    // --split_occurrence_table, the clusters_assigned.tsv, [S146])
+    // lands alongside the Part B outputs. Shadow taxonomy ([S50]) is
+    // wired via the sibling workflow `part_C_shadow` on
+    // `part_B_shadow.out.for_part_c` — DSL2 allows two distinct
+    // sub-workflows in the same scope.
     assert params.project_name :
         "--project_name must be set when --fasta_folder is set"
 
