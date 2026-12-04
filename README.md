@@ -310,6 +310,22 @@ them is changed together with `--skip_mumu` (`[S138]`). A Part B run
 with fewer than three samples prints a warning that points to
 `--skip_mumu` (`[S140]`).
 
+### Two-part occurrence table (`--split_occurrence_table`)
+
+By default, Part B publishes one wide occurrence table,
+`<basename>_table.tsv`: 13 columns of per-OTU metadata, then one
+column per sample. With `--split_occurrence_table`, it publishes two
+files in its place, in `<outdir>/occurrence_table/` (`[S15]`):
+
+- `<basename>_clusters.tsv`: the 13 metadata columns, one row per OTU;
+- `<basename>_occurrences.tsv`: columns `OTU`, `sample` and
+  `abundance`, one row per sample where the OTU has at least one read.
+
+Join the two files on `OTU`. The shadow path (`--recover_unmerged`)
+is split the same way. Part C still publishes a single
+`<basename>_table_assigned.tsv` for now, and a standalone Part C run
+cannot yet read the two-part form.
+
 ### Adding a custom pattern (`--fastq_pattern`)
 
 If your file names don't match any canonical row, supply your own
@@ -847,7 +863,9 @@ test. Summary at the time of writing:
   with shellcheck / flake8 linting and a spec ↔ test coverage gate
 
 ### Planned / not yet done
-- Two-table occurrence output (`--split-occurrence-table`, `[S15]`)
+- Two-table occurrence output for Part C: assigned
+  `_clusters_assigned.tsv`, and the two-part form as standalone Part C
+  input (`D05`)
 - Multiplexed-input subworkflow (demultiplexing is out of scope,
   `[S16]`)
 - Reference database auto-deduction from primers

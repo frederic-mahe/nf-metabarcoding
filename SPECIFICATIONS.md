@@ -452,27 +452,40 @@ the latter case.
     and each CLI exits non-zero with a stderr message listing every
     duplicate file path.
 - `[S15]` users can choose between a single occurrence table and a
-  two-part table by setting `--split-occurrence-table` (default
+  two-part table by setting `--split_occurrence_table` (default
   `false`). When the flag is set, Part B publishes
   `<basename>_clusters.tsv` and `<basename>_occurrences.tsv` under
-  `--results_folder` and **does not** publish
+  `<outdir>/occurrence_table/` ([S71]) and **does not** publish
   `<basename>_table.tsv` — the split pair replaces the single table;
-  the [S59] whitelist swaps accordingly. The two forms carry the
-  same information modulo layout: every non-zero cell of the
-  single-form table corresponds to exactly one row of
-  `_occurrences.tsv` with matching `OTU` / `sampleId` / `abundance`
-  values. The split applies to both the regular and the shadow
-  ([S56]) Part B paths. Part C's output shape is unaffected by this
-  flag for now (it continues to emit a single
-  `<basename>_table_assigned.tsv` regardless) — see
-  [`DECISIONS.md`](DECISIONS.md) D05 sub-question 6.
-  - **Pass when:** an end-to-end Part B run with
-    `--split-occurrence-table true` publishes
-    `<basename>_clusters.tsv` and `<basename>_occurrences.tsv` (and
-    no `<basename>_table.tsv`); the same run without the flag
-    publishes only `<basename>_table.tsv` (no split pair); every
-    non-zero cell of the single-form table appears as exactly one
-    row in `_occurrences.tsv`.
+  the [S59] whitelist swaps accordingly (`D05`).
+    - `_clusters.tsv` holds the 13 metadata columns of the single
+      table (`OTU` to `references`, same names, same order), one row
+      per OTU, in the single table's row order.
+    - `_occurrences.tsv` has the header `OTU`, `sample`, `abundance`
+      and one row per **non-zero** cell of the single table's sample
+      columns, in the single table's order: row by row, and within a
+      row, sample columns left to right. Zero cells, and therefore
+      empty samples ([S09]), have no row.
+    - An occurrence table without OTU rows gives two header-only
+      files.
+
+  The two forms carry the same information modulo layout. The split
+  applies to both the regular and the shadow ([S56]) Part B paths,
+  and with or without re-clustering ([S105]): it is applied to Part
+  B's final table. When Part C runs after Part B in the same run, it
+  still reads the single table from the work directory and publishes
+  `<basename>_table_assigned.tsv` (`D05` sub-question 6 decides what
+  it publishes in split mode).
+  - **Pass when:** `bin/split_occurrence_table.py` turns a single
+    table into a `_clusters.tsv` whose rows are the table's first 13
+    columns, and an `_occurrences.tsv` with exactly one row per
+    non-zero sample cell, values and order as above, and two
+    header-only files for a header-only table; a Part B run with
+    `--split_occurrence_table true` and `--recover_unmerged true`
+    publishes `<basename>_clusters.tsv` and
+    `<basename>_occurrences.tsv` for the regular and the shadow
+    basenames, and no `_table.tsv`; the same run without the flag
+    publishes no split pair.
 - `[S16]` expects demultiplexed fastq files
   - **Pass when:** documented in README; demultiplexing is out of
     scope (could be added later as a subworkflow)
@@ -1886,7 +1899,9 @@ from placeholder values to real taxonomic assignments.
   logs moved to `<outdir>/logs/part_b/` and `<outdir>/logs/part_c/` —
   D15/D16):
     1. exactly one occurrence table: `<basename>_table.tsv` (from
-       [S46]);
+       [S46]), or, with `--split_occurrence_table`, the pair
+       `<basename>_clusters.tsv` + `<basename>_occurrences.tsv` in
+       its place ([S15]);
     2. exactly one FASTA: the post-mumu
        `<basename>_table.fas` emitted by `extract_mumu_fasta`
        (column 10 of the final table, header

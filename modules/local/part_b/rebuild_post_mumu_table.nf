@@ -14,8 +14,13 @@ process rebuild_post_mumu_table {
     // Part B's deliverable, so this (now intermediate) table is left in
     // the work directory and recluster_merge publishes the final
     // <basename>_table.tsv instead. Default OFF → published as before.
+    //
+    // [S15]: with --split_occurrence_table, split_occurrence_table
+    // publishes the two-part form in place of this table. The test is
+    // coerce_bool()'s ([S06]), inlined: a process directive cannot call
+    // an included function.
     publishDir path: { publish_dir('occurrence_table') }, mode: params.publish_mode,
-        enabled: !params.recluster_id
+        enabled: !params.recluster_id && "${params.split_occurrence_table}" != 'true'
 
     input:
     path mumu_table

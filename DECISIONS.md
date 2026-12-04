@@ -180,8 +180,8 @@ standalone tables landed.
 **Blocks:** `[S15]` (sub-questions 1–5 resolved, unblocking Part B
 implementation; sub-question 6 affects Part C output only and is
 deferred)
-**Status:** `partial` — sub-questions 1–5 resolved 2026-05-24;
-sub-question 6 open, no current `[Sxx]` depends on it
+**Status:** `partial` — sub-questions 1–5 resolved 2026-05-24, Part B
+details settled 2026-12-04; sub-questions 6 and 7 (Part C) open
 
 `[S15]` promises a wide single-table form and a sparse two-table form
 selected by `--split-occurrence-table`. The original spec wording
@@ -245,6 +245,34 @@ is "Part C always emits a single assigned table", because:
 This sub-question does not block `[S15]` (which scopes Part B's
 output only). It can be resolved once Part B split lands and a real
 consumer asks for split assigned output.
+
+**Part B details settled (2026-12-04, developer):**
+
+- the flag is `--split_occurrence_table`, with underscores like every
+  other parameter;
+- the pair goes to `<outdir>/occurrence_table/` ([S71]), as
+  `--results_folder` no longer names the output root;
+- `_clusters.tsv` keeps the single table's 13 metadata columns, names
+  and order unchanged; `_occurrences.tsv` has the header `OTU`,
+  `sample`, `abundance`, rows in the single table's order (row by row,
+  sample columns left to right).
+
+**Sub-question 6, direction (2026-12-04, developer):** in split mode
+Part C writes an assigned `<basename>_clusters_assigned.tsv`; the
+long form does not change with the assignment, so it is not written
+again. Still open: whether `_table_assigned.tsv` is then still
+published (add) or not (replace, as Part B does).
+
+**Sub-question 7 — Part C standalone on a split run (OPEN, goal
+agreed 2026-12-04):** standalone Part C reads a single table
+(`--occurrence_table`, `[S48]`) and finds the shadow table as a
+`_notmerged_table.tsv` sibling (`[S62]`); a split run publishes
+neither. The goal is for Part C standalone to accept the
+`_clusters.tsv` + `_occurrences.tsv` pair, reached in steps. To
+decide: how the pair is passed (one flag naming either file and the
+sibling found by name, or two flags), how the shadow pair is found,
+and whether `--majority_assignment` (`[S66]`), which needs the
+per-sample counts, rebuilds the single table or reads the long form.
 
 
 ## D06 — Input model: validated samplesheet vs in-process folder-glob

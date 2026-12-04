@@ -24,6 +24,7 @@ include { trim_metadata_for_mumu }                         from '../../modules/l
 include { find_similar_sequences }                         from '../../modules/local/part_b/find_similar_sequences.nf'
 include { run_mumu }                                       from '../../modules/local/part_b/run_mumu.nf'
 include { rebuild_post_mumu_table }                        from '../../modules/local/part_b/rebuild_post_mumu_table.nf'
+include { split_occurrence_table }                         from '../../modules/local/part_b/split_occurrence_table.nf'
 include { recluster_search }                               from '../../modules/local/part_b/recluster_search.nf'
 include { recluster_merge }                                from '../../modules/local/part_b/recluster_merge.nf'
 include { extract_recluster_fasta }                        from '../../modules/local/part_b/extract_recluster_fasta.nf'
@@ -196,6 +197,12 @@ workflow part_B {
         basename,
     )
 
+    // [S15] (D05): two-part form of the final table, published in
+    // place of <basename>_table.tsv.
+    if ( coerce_bool(params.split_occurrence_table) ) {
+        split_occurrence_table(final_table, basename)
+    }
+
     emit:
     // [S46]/[S105] final occurrence table — the reclustered table when
     // --recluster_id is set, otherwise the post-mumu table. Consumed by
@@ -326,6 +333,11 @@ workflow part_B_shadow {
         (params.recluster_id != null),
         basename,
     )
+
+    // [S15] (D05): the split applies to the shadow path too.
+    if ( coerce_bool(params.split_occurrence_table) ) {
+        split_occurrence_table(final_table, basename)
+    }
 
     emit:
     // [S46]/[S105] final shadow occurrence table — exposed so callers

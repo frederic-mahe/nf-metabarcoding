@@ -200,6 +200,11 @@
                     "default": false,
                     "description": "Skip the mumu post-clustering curation (e.g. mock communities, very few samples); --similar_id / --similar_query_cov / --similar_maxhits must then stay at their defaults."
                 },
+                "split_occurrence_table": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Publish Part B's occurrence table as <basename>_clusters.tsv (per-OTU metadata) + <basename>_occurrences.tsv (one OTU/sample/abundance row per non-zero count) instead of <basename>_table.tsv."
+                },
                 "max_ee": {
                     "type": "number",
                     "default": 0.0002,

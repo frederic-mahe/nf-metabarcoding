@@ -41,7 +41,7 @@ coverage gate (`bash tests/coverage-gate.sh`) checks that every
 | `[S12]`| auto-deduce sample names from fastq file names                             | `tests/python/test_discover_fastq.py`, `tests/bin/discover_fastq.bats`, `tests/main.nf.test` | done | —          |
 | `[S13]`| abort if two or more samples share a derived ID; list duplicate file paths | `tests/python/test_discover_fastq.py`, `tests/python/test_discover_fasta.py`, `tests/main.nf.test` | done | — |
 | `[S14]`| collision policy for same-named samples: refuse (sample IDs must be unique) | `tests/python/test_discover_fastq.py`, `tests/python/test_discover_fasta.py` | done    | —          |
-| `[S15]`| export single occurrence table *or* two-part (long + metadata) table       | `tests/main.nf.test`                            | TODO    | —          |
+| `[S15]`| `--split_occurrence_table`: Part B publishes `_clusters.tsv` + `_occurrences.tsv` (non-zero cells only) in place of `_table.tsv`, regular and shadow paths | `tests/python/test_split_occurrence_table.py`, `tests/processes/part_b/split_occurrence_table.nf.test`, `tests/main.nf.test` | done    | D05        |
 | `[S16]`| expect demultiplexed fastq files                                           | —                                               | n/a     | —          |
 | `[S17]`| per-cluster minimum-read threshold `--min_cluster_size` (default > 2 reads) | `tests/processes/part_a/list_local_clusters.nf.test`, `tests/bin/filter_swarm_stats.bats`, `tests/main.nf.test`   | done    | —          |
 | `[S18]`| required params (forward/reverse_primer, fastq_folder) must be supplied    | `tests/main.nf.test`                            | done    | —          |
