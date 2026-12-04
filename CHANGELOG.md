@@ -16,7 +16,10 @@ version here must match `manifest.version` in
   `<basename>_clusters.tsv`, the per-OTU metadata, and
   `<basename>_occurrences.tsv`, one `OTU`, `sample`, `abundance` row
   for each non-zero count. The shadow path is split the same way. Part
-  C still publishes a single assigned table (`D05`, `[S15]`).
+  C then publishes `<basename>_clusters_assigned.tsv` instead of
+  `<basename>_table_assigned.tsv`, and a standalone Part C run reads a
+  `_clusters.tsv` given with the flag; the two must agree, and the
+  file must have the 13 metadata columns (`D05`, `[S15]`, `[S146]`).
 
 ## [0.9.0] - 2026-12-03
 

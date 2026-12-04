@@ -322,9 +322,24 @@ files in its place, in `<outdir>/occurrence_table/` (`[S15]`):
   `abundance`, one row per sample where the OTU has at least one read.
 
 Join the two files on `OTU`. The shadow path (`--recover_unmerged`)
-is split the same way. Part C still publishes a single
-`<basename>_table_assigned.tsv` for now, and a standalone Part C run
-cannot yet read the two-part form.
+is split the same way.
+
+Part C then assigns taxonomy to `_clusters.tsv` and publishes
+`<basename>_clusters_assigned.tsv` instead of
+`<basename>_table_assigned.tsv`; `_occurrences.tsv` does not change
+(`[S146]`). To run Part C on its own on a split run, give it the
+`_clusters.tsv` and the flag:
+
+```bash
+nextflow run main.nf \
+    --occurrence_table results/occurrence_table/myproj_12_samples_clusters.tsv \
+    --split_occurrence_table \
+    --reference_dataset ref.fas
+```
+
+The flag and the file name must agree, or the run stops at startup.
+Part C checks that the `_clusters.tsv` has the 13 metadata columns
+before assigning anything. The `_occurrences.tsv` file is not needed.
 
 ### Adding a custom pattern (`--fastq_pattern`)
 
@@ -863,9 +878,6 @@ test. Summary at the time of writing:
   with shellcheck / flake8 linting and a spec ↔ test coverage gate
 
 ### Planned / not yet done
-- Two-table occurrence output for Part C: assigned
-  `_clusters_assigned.tsv`, and the two-part form as standalone Part C
-  input (`D05`)
 - Multiplexed-input subworkflow (demultiplexing is out of scope,
   `[S16]`)
 - Reference database auto-deduction from primers
