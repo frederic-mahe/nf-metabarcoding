@@ -1042,6 +1042,40 @@ nextflow_pipeline {
         }
     }
 
+    test("Unmerged-pair clusters are marked by the _notmerged suffix, in the shadow table only") {
+        // COVERAGE: [S05], [S23], [S56]
+        tag "ci"
+        when {
+            params {
+                project_name     = "marker"
+                results_folder   = "${outputDir}/marker_results"
+                fasta_folder     = "${projectDir}/tests/data/part_b"
+                recover_unmerged = true
+                threads          = 1
+            }
+        }
+        then {
+            assert workflow.success
+
+            // Sample columns follow the fixed `references` column ([S46]).
+            def sampleColumns = { String path ->
+                def header = file(path).readLines()[0].split("\t") as List
+                def first = header.indexOf("references") + 1
+                assert first > 0 : "no references column in ${path}"
+                header.subList(first, header.size())
+            }
+
+            def resultDir = "${outputDir}/marker_results/occurrence_table"
+            def regular = sampleColumns("${resultDir}/marker_3_samples_table.tsv")
+            def shadow = sampleColumns("${resultDir}/marker_1_samples_notmerged_table.tsv")
+
+            assert regular.sort() == ["E", "S1", "S2"] :
+                "regular table sample columns: ${regular}"
+            assert shadow == ["S1_notmerged"] :
+                "shadow table sample columns: ${shadow}"
+        }
+    }
+
     test("Part A → Part B end-to-end on the paired_merge_ok fixture") {
         // COVERAGE: [S01], [S27]
         tag "ci"

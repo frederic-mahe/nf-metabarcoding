@@ -18,7 +18,7 @@ the entry) and update the matching bullets in
 
 ## D01 — N↔A round-trip for unmerged pairs
 
-**Blocks:** `[S04]` (resolved), `[S05]` (still blocked on marker name)
+**Blocks:** `[S04]` (resolved), `[S05]` (resolved by `D02`)
 **Status:** `resolved` — **superseded by `[S04]` / `[S63]` (A-padding redesign, 2026-05-23)**
 
 > **Superseded.** The N→A mask described below was retired by the
@@ -57,7 +57,8 @@ Sub-questions, retained for the record:
 ## D02 — Marker for unmerged-pair clusters
 
 **Blocks:** `[S05]`
-**Status:** `proposed` — working name is `sampleID_partial`
+**Status:** `resolved` — the marker is the `_notmerged` suffix, in a
+separate table (developer, 2026-12-04)
 
 `SPECIFICATIONS.md` notes the placeholder name. A short marker
 suffix (e.g. `+partial`) on the sample column in the occurrence
@@ -66,6 +67,19 @@ table would make spreadsheet filtering easier than a separate column.
 To decide: keep `_partial`, switch to `+partial`, or add a boolean
 `unmerged` column. Decision must be reflected in the occurrence table
 schema in [`SPECIFICATIONS.md`](SPECIFICATIONS.md).
+
+**Resolution (2026-12-04):** the question assumed that unmerged-pair
+clusters share the regular occurrence table. They do not: the shadow
+pipeline ([S04], [S56], opt-in via `--recover_unmerged`, [S78])
+clusters them on their own and publishes
+`<basename>_notmerged_table.tsv`, whose sample columns are named
+`<sampleId>_notmerged`. The reserved `_notmerged` suffix ([S23]) is
+therefore the marker, and none of the three candidates is adopted.
+Merging both tables into one, with a marker column, was rejected: the
+two clusterings are independent (an amplicon can be an OTU in both),
+shadow sequences carry artificial `A` padding ([S63]), and read
+counts, mumu and Part C (stampa vs sintax, [S50]) would all have to
+change. `[S05]` is reworded to state the current behaviour.
 
 
 ## D03 — Collision policy for same-named samples

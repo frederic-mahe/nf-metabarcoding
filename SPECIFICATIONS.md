@@ -141,9 +141,17 @@ block one or more `[Sxx]` IDs live in [`DECISIONS.md`](DECISIONS.md).
     `--recover_unmerged true` is set; the same run at the default
     (unset) produces none and schedules no `join_notmerged` /
     `strip_reads` / `part_B_shadow` process.
-- `[S05]` unmerged-pair clusters appear in the occurrence table with a
-  per-sample marker (working name: `sampleID_partial`)
-  - **Blocked by:** [`DECISIONS.md`](DECISIONS.md) — final marker name
+- `[S05]` clusters of unmerged pairs ([S04]) are marked by the
+  reserved `_notmerged` suffix ([S23]): they are counted in the
+  shadow occurrence table `<basename>_notmerged_table.tsv` ([S56]),
+  whose sample columns are named `<sampleId>_notmerged`, and never
+  in the regular `<basename>_table.tsv`, whose sample columns carry
+  no such suffix (`D02`).
+  - **Pass when:** a Part B run with `--recover_unmerged` on a
+    fixture holding `S1`, `S2`, `E` and `S1_notmerged` publishes a
+    regular table whose sample columns are `S1`, `S2`, `E` (in any
+    order) and a shadow table whose only sample column is
+    `S1_notmerged`.
 
 
 ## Interfaces between parts
