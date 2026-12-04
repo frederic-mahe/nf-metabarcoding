@@ -17,6 +17,7 @@ include { assign_taxonomy_sintax }                         from '../../modules/l
 include { update_occurrence_table }                        from '../../modules/local/part_c/update_occurrence_table.nf'
 include { compute_majority_assignment }                    from '../../modules/local/part_c/compute_majority_assignment.nf'
 include { check_reference }                                from '../../modules/local/part_c/check_reference.nf'
+include { check_clusters_table }                           from '../../modules/local/part_c/check_clusters_table.nf'
 include { normalize_path; log_dir; coerce_bool; reference_check_gate } from '../../modules/local/functions.nf'
 
 
@@ -179,8 +180,16 @@ workflow part_C {
     basename           // value channel: <project>_<N>_samples
 
     main:
+    // [S146] (D05): in split mode the input is a <basename>_clusters.tsv,
+    // checked before anything reads it.
+    def checked_table = occurrence_table
+    if ( coerce_bool(params.split_occurrence_table) ) {
+        check_clusters_table(occurrence_table)
+        checked_table = check_clusters_table.out.table
+    }
+
     // [S48]: extract a representatives FASTA from the occurrence table.
-    extract_fasta_sequences_from_occurrence_table(occurrence_table)
+    extract_fasta_sequences_from_occurrence_table(checked_table)
 
     assign(
         extract_fasta_sequences_from_occurrence_table.out.fasta,
@@ -198,7 +207,7 @@ workflow part_C {
     empty_assignments.text = ""
 
     update_occurrence_table(
-        occurrence_table,
+        checked_table,
         assign.out.taxonomy.ifEmpty(empty_assignments),
         basename,
     )
@@ -281,7 +290,15 @@ workflow part_C_shadow {
     def reference = checked_reference.out.reference
     def reference_bytes = checked_reference.out.size
 
-    def populated = occurrence_table.filter { tbl ->
+    // [S146] (D05): in split mode the input is a
+    // <basename>_notmerged_clusters.tsv, checked before anything reads it.
+    def checked_table = occurrence_table
+    if ( coerce_bool(params.split_occurrence_table) ) {
+        check_clusters_table(occurrence_table)
+        checked_table = check_clusters_table.out.table
+    }
+
+    def populated = checked_table.filter { tbl ->
         // any non-empty line after the header → there is at least one
         // amplicon to assign.
         tbl.toFile().readLines().drop(1).any { it.trim() }

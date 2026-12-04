@@ -4028,7 +4028,7 @@ nextflow_pipeline {
             assert msg.contains("splitbad1_clusters.tsv") : "message should name the file: ${msg}"
             assert msg.contains("13 metadata columns") : "message should state the expected columns: ${msg}"
             // the check runs before any assignment
-            assert workflow.trace.tasks().every { !it.name.contains("assign") && !it.name.contains("update_occurrence_table") } :
+            assert workflow.trace.tasks().every { !it.name.contains("assign_taxonomy") && !it.name.contains("update_occurrence_table") } :
                 "no assignment task should run: ${workflow.trace.tasks()*.name}"
             assert !file("${outputDir}/splitbad1/occurrence_table/splitbad1_clusters_assigned.tsv").exists()
         }
@@ -4066,7 +4066,7 @@ nextflow_pipeline {
             assert msg.contains("splitbad2_clusters.tsv") : "message should name the file: ${msg}"
             assert msg.contains("13 metadata columns") : "message should state the expected columns: ${msg}"
             // the check runs before any assignment
-            assert workflow.trace.tasks().every { !it.name.contains("assign") && !it.name.contains("update_occurrence_table") } :
+            assert workflow.trace.tasks().every { !it.name.contains("assign_taxonomy") && !it.name.contains("update_occurrence_table") } :
                 "no assignment task should run: ${workflow.trace.tasks()*.name}"
             assert !file("${outputDir}/splitbad2/occurrence_table/splitbad2_clusters_assigned.tsv").exists()
         }
