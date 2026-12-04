@@ -20,8 +20,13 @@ process recluster_merge {
     // [S105]: the combined vsearch-search + merge stderr is published as
     // a conditional 7th step log <basename>_reclustering.log under
     // logs/part_b/ ([S45] family, D16).
+    //
+    // [S15]: with --split_occurrence_table, split_occurrence_table
+    // publishes the two-part form in place of this table. The test is
+    // coerce_bool()'s ([S06]), inlined: a process directive cannot call
+    // an included function.
     publishDir path: { publish_dir('occurrence_table') }, mode: params.publish_mode,
-        pattern: "*_table.tsv"
+        pattern: "*_table.tsv", enabled: "${params.split_occurrence_table}" != 'true'
     publishDir path: { log_dir('part_b') }, mode: params.publish_mode,
         pattern: "*_reclustering.log"
 

@@ -1114,7 +1114,6 @@ nextflow_pipeline {
                 assert clusters[0].split("\t").size() == 13
                 assert clusters[0].startsWith("OTU\ttotal\tcloud\tamplicon")
                 assert occurrences[0] == "OTU\tsample\tabundance"
-                assert clusters.size() > 1 : "no OTU in ${base}_clusters.tsv"
 
                 // Each OTU's occurrences add up to its total.
                 def sums = [:].withDefault { 0L }
@@ -1130,14 +1129,16 @@ nextflow_pipeline {
                 }
             }
 
-            // The empty sample E has no row ([S09]); the shadow table
-            // only knows S1_notmerged.
+            // The empty sample E has no row ([S09]). The fixture's shadow
+            // sequence does not pass the [S35] filter, so the shadow
+            // pair holds headers only.
             def samples = { base ->
                 file("${resultDir}/${base}_occurrences.tsv").readLines()
                     .drop(1).collect { it.split("\t")[1] }.unique().sort()
             }
             assert samples("split_3_samples") == ["S1", "S2"]
-            assert samples("split_1_samples_notmerged") == ["S1_notmerged"]
+            assert file("${resultDir}/split_1_samples_notmerged_clusters.tsv").readLines().size() == 1
+            assert samples("split_1_samples_notmerged") == []
         }
     }
 
