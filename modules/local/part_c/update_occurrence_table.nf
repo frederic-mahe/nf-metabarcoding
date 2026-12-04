@@ -6,6 +6,10 @@ process update_occurrence_table {
     // <basename>_table.tsv. The output is published as a sibling
     // file `<basename>_table_assigned.tsv` so Part B's unannotated
     // table is preserved alongside the annotated one (D04 sub-q2).
+    //
+    // [S146] (D05): in split mode the input is a <basename>_clusters.tsv
+    // (the 13 metadata columns) and the output is named
+    // <basename>_clusters_assigned.tsv instead.
     publishDir path: { publish_dir('occurrence_table') }, mode: params.publish_mode
 
     input:
@@ -14,18 +18,20 @@ process update_occurrence_table {
     val basename
 
     output:
-    path "${basename}_table_assigned.tsv", emit: table
+    path "${basename}_${occurrence_table.name.endsWith('_clusters.tsv') ? 'clusters' : 'table'}_assigned.tsv", emit: table
 
     shell:
+    kind = occurrence_table.name.endsWith('_clusters.tsv') ? 'clusters' : 'table'
     '''
     update_occurrence_table.py \
         --occurrence_table !{occurrence_table} \
         --assignments !{assignments} \
-        > !{basename}_table_assigned.tsv
+        > !{basename}_!{kind}_assigned.tsv
     '''
 
     stub:
+    kind = occurrence_table.name.endsWith('_clusters.tsv') ? 'clusters' : 'table'
     """
-    touch ${basename}_table_assigned.tsv
+    touch ${basename}_${kind}_assigned.tsv
     """
 }

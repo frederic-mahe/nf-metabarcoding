@@ -3732,4 +3732,343 @@ nextflow_pipeline {
             assert few.isEmpty() : "no few-samples warning expected with 3 samples, got: ${warnings}"
         }
     }
+
+    // [S146]: Part C split mode. The _clusters.tsv fixtures below hold
+    // the 13 metadata columns of [S15], without sample columns.
+
+    test("[S146] Part B → Part C with --split_occurrence_table publishes _clusters_assigned.tsv") {
+        // COVERAGE: [S146]
+        tag "ci"
+        when {
+            params {
+                fasta_folder           = "${projectDir}/tests/data/recluster"
+                project_name           = "splitc"
+                results_folder         = "${outputDir}/splitc"
+                reference_dataset      = "${outputDir}/splitc_ref.fas"
+                split_occurrence_table = true
+                threads                = 1
+            }
+        }
+        setup {
+            def ref = file("${outputDir}/splitc_ref.fas")
+            ref.parentFile.mkdirs()
+            ref.text = (
+                ">refX Bacteria|Firmicutes|Bacilli\n" +
+                "GATCAGTCAGTCAGGTCAGTGCATGCATGCATTAGCATCG\n"
+            )
+        }
+        then {
+            assert workflow.success
+            def dir = "${outputDir}/splitc/occurrence_table"
+            def base = "${dir}/splitc_3_samples"
+            def assigned = file("${base}_clusters_assigned.tsv")
+            assert assigned.exists() : "Part C should publish <basename>_clusters_assigned.tsv"
+            assert !file("${base}_table_assigned.tsv").exists() :
+                "split mode must not publish <basename>_table_assigned.tsv"
+            def lines = assigned.readLines()
+            def clusters = file("${base}_clusters.tsv").readLines()
+            assert lines[0] == clusters[0] : "header must stay the 13 metadata columns"
+            assert lines.size() == clusters.size() : "Part C never adds or removes rows"
+            assert lines.drop(1).any { it.split("\t", -1)[11].contains("Bacteria") } :
+                "at least one OTU should carry the stampa taxonomy: ${lines}"
+        }
+    }
+
+    test("[S146] Part C standalone reads a _clusters.tsv, with no _occurrences.tsv next to it") {
+        // COVERAGE: [S146]
+        tag "ci"
+        when {
+            params {
+                threads                = 1
+                results_folder         = "${outputDir}/splitsa"
+                reference_dataset      = "${outputDir}/splitsa_ref.fas"
+                occurrence_table       = "${outputDir}/splitsa_clusters.tsv"
+                split_occurrence_table = true
+            }
+        }
+        setup {
+            def ref = file("${outputDir}/splitsa_ref.fas")
+            ref.parentFile.mkdirs()
+            ref.text = ">refA Kingdom|Phylum|Class\nACGTACGTACGTACGTACGTACGTACGTACGT\n"
+            file("${outputDir}/splitsa_clusters.tsv").text = (
+                "OTU\ttotal\tcloud\tamplicon\tlength\tabundance\tchimera\tspread\t" +
+                "quality\tsequence\tidentity\ttaxonomy\treferences\n" +
+                "1\t10\tNA\tamp1\t32\t10\tN\t1\t0.001\t" +
+                "ACGTACGTACGTACGTACGTACGTACGTACGT\t0.0\tNA\tNA\n"
+            )
+        }
+        then {
+            assert workflow.success
+            def dir = "${outputDir}/splitsa/occurrence_table"
+            def assigned = file("${dir}/splitsa_clusters_assigned.tsv")
+            assert assigned.exists() : "Part C should publish <basename>_clusters_assigned.tsv"
+            assert !file("${dir}/splitsa_table_assigned.tsv").exists()
+            assert !file("${dir}/splitsa_occurrences.tsv").exists() :
+                "_occurrences.tsv is not published again"
+            def lines = assigned.readLines()
+            assert lines.size() == 2
+            def row = lines[1].split("\t", -1)
+            assert row.size() == 13
+            assert row[3] == "amp1"
+            assert row[11].contains("Kingdom") : "expected the stampa taxonomy, got: ${row}"
+            assert row[12].contains("refA") : "expected the reference accession, got: ${row}"
+        }
+    }
+
+    test("[S146] Part C standalone runs shadow Part C on a _notmerged_clusters.tsv sibling") {
+        // COVERAGE: [S146]
+        tag "ci"
+        when {
+            params {
+                threads                  = 1
+                results_folder           = "${outputDir}/splitsh"
+                reference_dataset        = "${outputDir}/splitsh_ref.fas"
+                reference_dataset_sintax = "${outputDir}/splitsh_ref.fas"
+                occurrence_table         = "${outputDir}/splitsh_clusters.tsv"
+                split_occurrence_table   = true
+                sintax_cutoff            = 0.5
+                recover_unmerged         = true
+            }
+        }
+        setup {
+            // hybrid stampa + sintax reference, as in the [S62] test
+            def SEQ = "ACGGAATTCAGTATTCGATGCAATCAGTAGCATGCAGTTAATCGATGCATTAGCATGCAGTCATGCAATCGAGCATTAGC"
+            def ref = file("${outputDir}/splitsh_ref.fas")
+            ref.parentFile.mkdirs()
+            ref.text = ">refA;tax=d:Bacteria,p:Proteobacteria; Bacteria|Proteobacteria\n${SEQ}\n"
+            def header = (
+                "OTU\ttotal\tcloud\tamplicon\tlength\tabundance\tchimera\tspread\t" +
+                "quality\tsequence\tidentity\ttaxonomy\treferences\n"
+            )
+            file("${outputDir}/splitsh_clusters.tsv").text = (
+                header + "1\t10\tNA\tamp1\t80\t10\tN\t1\t0.001\t${SEQ}\t0.0\tNA\tNA\n"
+            )
+            file("${outputDir}/splitsh_notmerged_clusters.tsv").text = (
+                header + "1\t7\tNA\tampS\t80\t7\tN\t1\t0.001\t${SEQ}\t0.0\tNA\tNA\n"
+            )
+        }
+        then {
+            assert workflow.success
+            def dir = "${outputDir}/splitsh/occurrence_table"
+            assert file("${dir}/splitsh_clusters_assigned.tsv").exists()
+            def shadow = file("${dir}/splitsh_notmerged_clusters_assigned.tsv")
+            assert shadow.exists() :
+                "shadow Part C should publish <basename>_notmerged_clusters_assigned.tsv"
+            assert !file("${dir}/splitsh_notmerged_table_assigned.tsv").exists()
+            def fields = shadow.readLines()[1].split("\t", -1)
+            assert fields.size() == 13
+            assert fields[3] == "ampS"
+            assert fields[11].contains("d:Bacteria") :
+                "expected the sintax lineage, got: ${fields[11]}"
+        }
+    }
+
+    test("[S146] Part C standalone on a _clusters.tsv with --majority_assignment") {
+        // COVERAGE: [S146]
+        tag "ci"
+        when {
+            params {
+                threads                = 1
+                results_folder         = "${outputDir}/splitmaj"
+                reference_dataset      = "${outputDir}/splitmaj_ref.fas"
+                occurrence_table       = "${outputDir}/splitmaj_clusters.tsv"
+                split_occurrence_table = true
+                majority_assignment    = true
+            }
+        }
+        setup {
+            def ref = file("${outputDir}/splitmaj_ref.fas")
+            ref.parentFile.mkdirs()
+            ref.text = ">refA Kingdom|Phylum|Class\nACGTACGTACGTACGTACGTACGTACGTACGT\n"
+            file("${outputDir}/splitmaj_clusters.tsv").text = (
+                "OTU\ttotal\tcloud\tamplicon\tlength\tabundance\tchimera\tspread\t" +
+                "quality\tsequence\tidentity\ttaxonomy\treferences\n" +
+                "1\t10\tNA\tamp1\t32\t10\tN\t1\t0.001\t" +
+                "ACGTACGTACGTACGTACGTACGTACGTACGT\t0.0\tNA\trefA\n"
+            )
+        }
+        then {
+            assert workflow.success
+            def dir = "${outputDir}/splitmaj/occurrence_table"
+            assert file("${dir}/splitmaj_clusters_assigned.tsv").exists()
+            def majority = file("${dir}/splitmaj_taxonomy_stampa_majority.tsv")
+            assert majority.exists() :
+                "--majority_assignment should publish <basename>_taxonomy_stampa_majority.tsv"
+            assert majority.readLines() == [
+                "OTU\tamplicon\ttaxonomy_majority",
+                "1\tamp1\tKingdom (1/1)|Phylum (1/1)|Class (1/1)",
+            ]
+        }
+    }
+
+    test("[S146] Part C standalone on a header-only _clusters.tsv publishes a header-only assigned table") {
+        // COVERAGE: [S146]
+        tag "ci"
+        when {
+            params {
+                threads                = 1
+                results_folder         = "${outputDir}/splitempty"
+                reference_dataset      = "${outputDir}/splitempty_ref.fas"
+                occurrence_table       = "${outputDir}/splitempty_clusters.tsv"
+                split_occurrence_table = true
+            }
+        }
+        setup {
+            def ref = file("${outputDir}/splitempty_ref.fas")
+            ref.parentFile.mkdirs()
+            ref.text = ">refA Kingdom|Phylum|Class\nACGTACGTACGTACGTACGTACGTACGTACGT\n"
+            file("${outputDir}/splitempty_clusters.tsv").text = (
+                "OTU\ttotal\tcloud\tamplicon\tlength\tabundance\tchimera\tspread\t" +
+                "quality\tsequence\tidentity\ttaxonomy\treferences\n"
+            )
+        }
+        then {
+            assert workflow.success
+            def assigned = file("${outputDir}/splitempty/occurrence_table/splitempty_clusters_assigned.tsv")
+            assert assigned.exists()
+            assert assigned.readLines() == [
+                "OTU\ttotal\tcloud\tamplicon\tlength\tabundance\tchimera\tspread\t" +
+                "quality\tsequence\tidentity\ttaxonomy\treferences"
+            ]
+        }
+    }
+
+    test("[S146] --split_occurrence_table with a _table.tsv stops at startup") {
+        // COVERAGE: [S146]
+        tag "ci"
+        when {
+            params {
+                threads                = 1
+                results_folder         = "${outputDir}/splitmis1"
+                reference_dataset      = "${outputDir}/splitmis1_ref.fas"
+                occurrence_table       = "${outputDir}/splitmis1_table.tsv"
+                split_occurrence_table = true
+            }
+        }
+        setup {
+            def ref = file("${outputDir}/splitmis1_ref.fas")
+            ref.parentFile.mkdirs()
+            ref.text = ">refA Kingdom|Phylum|Class\nACGTACGTACGTACGTACGTACGTACGTACGT\n"
+            file("${outputDir}/splitmis1_table.tsv").text = (
+                "OTU\ttotal\tcloud\tamplicon\tlength\tabundance\tchimera\tspread\t" +
+                "quality\tsequence\tidentity\ttaxonomy\treferences\ts1\n" +
+                "1\t10\tNA\tamp1\t32\t10\tN\t1\t0.001\t" +
+                "ACGTACGTACGTACGTACGTACGTACGTACGT\t0.0\tNA\tNA\t10\n"
+            )
+        }
+        then {
+            assert workflow.failed
+            def msg = (workflow.stdout + workflow.stderr + workflow.errorReport).toString()
+            assert msg.contains("--split_occurrence_table") : "message should name the flag: ${msg}"
+            assert msg.contains("splitmis1_table.tsv") : "message should name the file: ${msg}"
+            assert !file("${outputDir}/splitmis1/occurrence_table").exists() :
+                "nothing should be published"
+        }
+    }
+
+    test("[S146] a _clusters.tsv without --split_occurrence_table stops at startup") {
+        // COVERAGE: [S146]
+        tag "ci"
+        when {
+            params {
+                threads           = 1
+                results_folder    = "${outputDir}/splitmis2"
+                reference_dataset = "${outputDir}/splitmis2_ref.fas"
+                occurrence_table  = "${outputDir}/splitmis2_clusters.tsv"
+            }
+        }
+        setup {
+            def ref = file("${outputDir}/splitmis2_ref.fas")
+            ref.parentFile.mkdirs()
+            ref.text = ">refA Kingdom|Phylum|Class\nACGTACGTACGTACGTACGTACGTACGTACGT\n"
+            file("${outputDir}/splitmis2_clusters.tsv").text = (
+                "OTU\ttotal\tcloud\tamplicon\tlength\tabundance\tchimera\tspread\t" +
+                "quality\tsequence\tidentity\ttaxonomy\treferences\n" +
+                "1\t10\tNA\tamp1\t32\t10\tN\t1\t0.001\t" +
+                "ACGTACGTACGTACGTACGTACGTACGTACGT\t0.0\tNA\tNA\n"
+            )
+        }
+        then {
+            assert workflow.failed
+            def msg = (workflow.stdout + workflow.stderr + workflow.errorReport).toString()
+            assert msg.contains("--split_occurrence_table") : "message should name the flag: ${msg}"
+            assert msg.contains("splitmis2_clusters.tsv") : "message should name the file: ${msg}"
+            assert !file("${outputDir}/splitmis2/occurrence_table").exists() :
+                "nothing should be published"
+        }
+    }
+
+    test("[S146] a _clusters.tsv with 14 header columns fails, naming the file") {
+        // COVERAGE: [S146]
+        tag "ci"
+        when {
+            params {
+                threads                = 1
+                results_folder         = "${outputDir}/splitbad1"
+                reference_dataset      = "${outputDir}/splitbad1_ref.fas"
+                occurrence_table       = "${outputDir}/splitbad1_clusters.tsv"
+                split_occurrence_table = true
+            }
+        }
+        setup {
+            // a wide table renamed to _clusters.tsv
+            def ref = file("${outputDir}/splitbad1_ref.fas")
+            ref.parentFile.mkdirs()
+            ref.text = ">refA Kingdom|Phylum|Class\nACGTACGTACGTACGTACGTACGTACGTACGT\n"
+            file("${outputDir}/splitbad1_clusters.tsv").text = (
+                "OTU\ttotal\tcloud\tamplicon\tlength\tabundance\tchimera\tspread\t" +
+                "quality\tsequence\tidentity\ttaxonomy\treferences\ts1\n" +
+                "1\t10\tNA\tamp1\t32\t10\tN\t1\t0.001\t" +
+                "ACGTACGTACGTACGTACGTACGTACGTACGT\t0.0\tNA\tNA\t10\n"
+            )
+        }
+        then {
+            assert workflow.failed
+            def msg = (workflow.stdout + workflow.stderr + workflow.errorReport).toString()
+            assert msg.contains("splitbad1_clusters.tsv") : "message should name the file: ${msg}"
+            assert msg.contains("13 metadata columns") : "message should state the expected columns: ${msg}"
+            // the check runs before any assignment
+            assert workflow.trace.tasks().every { !it.name.contains("assign_taxonomy") && !it.name.contains("update_occurrence_table") } :
+                "no assignment task should run: ${workflow.trace.tasks()*.name}"
+            assert !file("${outputDir}/splitbad1/occurrence_table/splitbad1_clusters_assigned.tsv").exists()
+        }
+    }
+
+    test("[S146] a _clusters.tsv with a 12-field row fails, naming the file") {
+        // COVERAGE: [S146]
+        tag "ci"
+        when {
+            params {
+                threads                = 1
+                results_folder         = "${outputDir}/splitbad2"
+                reference_dataset      = "${outputDir}/splitbad2_ref.fas"
+                occurrence_table       = "${outputDir}/splitbad2_clusters.tsv"
+                split_occurrence_table = true
+            }
+        }
+        setup {
+            def ref = file("${outputDir}/splitbad2_ref.fas")
+            ref.parentFile.mkdirs()
+            ref.text = ">refA Kingdom|Phylum|Class\nACGTACGTACGTACGTACGTACGTACGTACGT\n"
+            // second row lacks its references field
+            file("${outputDir}/splitbad2_clusters.tsv").text = (
+                "OTU\ttotal\tcloud\tamplicon\tlength\tabundance\tchimera\tspread\t" +
+                "quality\tsequence\tidentity\ttaxonomy\treferences\n" +
+                "1\t10\tNA\tamp1\t32\t10\tN\t1\t0.001\t" +
+                "ACGTACGTACGTACGTACGTACGTACGTACGT\t0.0\tNA\tNA\n" +
+                "2\t5\tNA\tamp2\t32\t5\tN\t1\t0.001\t" +
+                "ACGTACGTACGTACGTACGTACGTACGTACGA\t0.0\tNA\n"
+            )
+        }
+        then {
+            assert workflow.failed
+            def msg = (workflow.stdout + workflow.stderr + workflow.errorReport).toString()
+            assert msg.contains("splitbad2_clusters.tsv") : "message should name the file: ${msg}"
+            assert msg.contains("13 metadata columns") : "message should state the expected columns: ${msg}"
+            // the check runs before any assignment
+            assert workflow.trace.tasks().every { !it.name.contains("assign_taxonomy") && !it.name.contains("update_occurrence_table") } :
+                "no assignment task should run: ${workflow.trace.tasks()*.name}"
+            assert !file("${outputDir}/splitbad2/occurrence_table/splitbad2_clusters_assigned.tsv").exists()
+        }
+    }
 }

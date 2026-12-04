@@ -1,0 +1,60 @@
+nextflow_process {
+
+    name "check_clusters_table"
+    script "modules/local/part_c/check_clusters_table.nf"
+    process "check_clusters_table"
+
+    test("passes a _clusters.tsv with the 13 metadata columns through unchanged") {
+        // COVERAGE: [S146]
+        tag "ci"
+        setup {
+            def f = file("${outputDir}/good_clusters.tsv")
+            f.parentFile.mkdirs()
+            f.text = (
+                "OTU\ttotal\tcloud\tamplicon\tlength\tabundance\tchimera\tspread\t" +
+                "quality\tsequence\tidentity\ttaxonomy\treferences\n" +
+                "1\t10\tNA\tamp1\t4\t10\tN\t1\t0.001\tACGT\t0.0\tNA\tNA\n"
+            )
+        }
+        when {
+            process {
+                """
+                input[0] = file("${outputDir}/good_clusters.tsv")
+                """
+            }
+        }
+        then {
+            assert process.success
+            def out = path(process.out.table.get(0))
+            assert out.toString().endsWith("good_clusters.tsv")
+            assert out.text == file("${outputDir}/good_clusters.tsv").text
+        }
+    }
+
+    test("rejects a header that is not the 13 metadata columns") {
+        // COVERAGE: [S146]
+        tag "ci"
+        setup {
+            def f = file("${outputDir}/wide_clusters.tsv")
+            f.parentFile.mkdirs()
+            f.text = (
+                "OTU\ttotal\tcloud\tamplicon\tlength\tabundance\tchimera\tspread\t" +
+                "quality\tsequence\tidentity\ttaxonomy\treferences\ts1\n" +
+                "1\t10\tNA\tamp1\t4\t10\tN\t1\t0.001\tACGT\t0.0\tNA\tNA\t10\n"
+            )
+        }
+        when {
+            process {
+                """
+                input[0] = file("${outputDir}/wide_clusters.tsv")
+                """
+            }
+        }
+        then {
+            assert process.failed
+            def msg = (process.stdout + process.stderr + process.errorReport).toString()
+            assert msg.contains("wide_clusters.tsv: the header is not the 13 metadata columns") :
+                "the error should name the file and the expected columns: ${msg}"
+        }
+    }
+}

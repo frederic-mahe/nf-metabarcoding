@@ -103,6 +103,7 @@ coverage gate (`bash tests/coverage-gate.sh`) checks that every
 | `[S50]`| Part C sintax shadow path — `part_C_shadow` runs `vsearch --sintax` on `<basename>_notmerged_table.tsv` and publishes `<basename>_notmerged_table_assigned.tsv` (its 4-col `_taxonomy_sintax.tsv` is never published) | `tests/processes/part_c/assign_taxonomy_sintax.nf.test`, `tests/main.nf.test` | done   | —          |
 | `[S91]`| `params.sintax_randseed` (default `0`, vsearch's random-data-source sentinel) threads through to `vsearch --sintax --randseed`; shared by the regular and shadow sintax paths; integer `>= 0` (`[S72]`) | `tests/processes/part_c/assign_taxonomy_sintax.nf.test` | done   | —          |
 | `[S51]`| Part C `update_occurrence_table` — splice taxonomy back onto the occurrence table (tolerates a header row in the assignments TSV) | `tests/processes/part_c/update_occurrence_table.nf.test`, `tests/python/test_update_occurrence_table.py` | done   | D04        |
+| `[S146]`| Part C split mode: a `_clusters.tsv` input (end-to-end, or standalone where flag and file name must agree) gives `_clusters_assigned.tsv` in place of `_table_assigned.tsv`; `_clusters.tsv` structure checked (13 columns); `_occurrences.tsv` ignored; shadow sibling `_notmerged_clusters.tsv`; majority reads `_clusters_assigned.tsv` | `tests/main.nf.test`, `tests/processes/part_c/check_clusters_table.nf.test` | done | D05 |
 | `[S52]`| **Retired** (was: Part A U/u → T/t normalisation; dropped with the A-padding redesign — see `[S04]`, `[S63]`) | —                                | retired | —          |
 | `[S53]`| **Retired** (was: `discover_fasta.py` rejects U/u; dropped with the A-padding redesign — see `[S04]`, `[S63]`) | —                                | retired | —          |
 | `[S54]`| every vsearch fastq-emitting module preserves the canonical 4-line layout            | `tests/processes/part_a/merge_fastq_pairs.nf.test`, `tests/processes/part_a/strip_reads.nf.test`, `tests/processes/part_a/join_notmerged.nf.test` | done | — |
@@ -220,12 +221,14 @@ coverage gate (`bash tests/coverage-gate.sh`) checks that every
 | `recluster_merge`               | `tests/processes/part_b/recluster_merge.nf.test`             | S104, S105   | done   |
 | `summarize_part_b_read_counts`  | `tests/processes/part_b/summarize_part_b_read_counts.nf.test` | S107        | done   |
 | `skip_mumu_log`                 | `tests/processes/part_b/skip_mumu_log.nf.test`                | S137         | done   |
+| `split_occurrence_table`        | `tests/processes/part_b/split_occurrence_table.nf.test`       | S15          | done   |
 | `extract_fasta_sequences_from_occurrence_table` | `tests/processes/part_c/extract_fasta_sequences_from_occurrence_table.nf.test` | S48 | done   |
 | `assign_taxonomy_stampa`        | `tests/processes/part_c/assign_taxonomy_stampa.nf.test`, `tests/processes/part_c/reference_memory.nf.test` | S49, S108, S141 | done   |
 | `sort_taxonomy`                 | `tests/processes/part_c/sort_taxonomy.nf.test`               | S49          | done   |
 | `assign_taxonomy_sintax`        | `tests/processes/part_c/assign_taxonomy_sintax.nf.test`, `tests/processes/part_c/reference_memory_sintax.nf.test` | S50, S141 | done   |
 | `update_occurrence_table`       | `tests/processes/part_c/update_occurrence_table.nf.test`      | S51          | done   |
 | `compute_majority_assignment`   | `tests/processes/part_c/compute_majority_assignment.nf.test`  | S66          | done   |
+| `check_clusters_table`          | `tests/processes/part_c/check_clusters_table.nf.test`         | S146         | done   |
 | `check_reference`               | `tests/processes/part_c/check_reference.nf.test`, `tests/processes/part_c/check_reference_size.nf.test` | S114, S117, S141 | done   |
 | `dump_software_versions`        | `tests/processes/dump_software_versions.nf.test`              | S68          | done   |
 | `check_vsearch_version`         | `tests/processes/check_vsearch_version.nf.test`               | S136         | done   |

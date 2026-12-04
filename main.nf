@@ -34,7 +34,23 @@ workflow from_table {
     // param is required ([S26] superseded).
 
     def table_path = file(normalize_path(params.occurrence_table))
-    def derived_basename = table_path.baseName.replaceFirst(/_table$/, '')
+
+    // [S146] (D05): --split_occurrence_table and the file name must
+    // agree. In split mode the input is a <basename>_clusters.tsv and
+    // the shadow sibling a <basename>_notmerged_clusters.tsv.
+    def split_mode = coerce_bool(params.split_occurrence_table)
+    def clusters_input = table_path.name.endsWith('_clusters.tsv')
+    if ( split_mode && !clusters_input ) {
+        error("--split_occurrence_table needs an --occurrence_table named <basename>_clusters.tsv, got: ${table_path.name}")
+    }
+    if ( clusters_input && !split_mode ) {
+        error("--occurrence_table ${table_path.name} is a two-part table: add --split_occurrence_table, or give a <basename>_table.tsv")
+    }
+    def table_kind = split_mode ? 'clusters' : 'table'
+    def suffix = "_${table_kind}"
+    def derived_basename = table_path.baseName.endsWith(suffix)
+        ? table_path.baseName.substring(0, table_path.baseName.length() - suffix.length())
+        : table_path.baseName
     def basename_ch = Channel.value(derived_basename)
     def table_ch    = Channel.fromPath(normalize_path(params.occurrence_table))
 
@@ -52,7 +68,7 @@ workflow from_table {
     if ( coerce_bool(params.recover_unmerged) && params.reference_dataset_sintax ) {
         def shadow_table_ch = Channel
             .fromPath(
-                "${table_path.parent}/${derived_basename}_notmerged_table.tsv",
+                "${table_path.parent}/${derived_basename}_notmerged_${table_kind}.tsv",
                 checkIfExists: false
             )
             .filter { it.exists() }
@@ -97,10 +113,12 @@ workflow from_fasta {
     // the same per-sample file-naming convention applies to both paths.
     //
     // When --reference_dataset is also set, Part C is wired onto the
-    // regular path so the table_assigned.tsv lands alongside the Part B
-    // outputs. Shadow taxonomy ([S50]) is wired via the sibling
-    // workflow `part_C_shadow` on `part_B_shadow.out.table` — DSL2
-    // allows two distinct sub-workflows in the same scope.
+    // regular path so the table_assigned.tsv (or, with
+    // --split_occurrence_table, the clusters_assigned.tsv, [S146])
+    // lands alongside the Part B outputs. Shadow taxonomy ([S50]) is
+    // wired via the sibling workflow `part_C_shadow` on
+    // `part_B_shadow.out.for_part_c` — DSL2 allows two distinct
+    // sub-workflows in the same scope.
     assert params.project_name :
         "--project_name must be set when --fasta_folder is set"
 
@@ -180,7 +198,7 @@ workflow from_fasta {
         def basename_ch = fasta_list.map { files ->
             "${params.project_name}_${files.size()}_samples"
         }
-        part_C(part_B.out.table, basename_ch)
+        part_C(part_B.out.for_part_c, basename_ch)
     }
 
     // [S78]: the shadow Part B / Part C path is opt-in. When
@@ -196,7 +214,7 @@ workflow from_fasta {
             def shadow_basename_ch = s_fasta_list.map { files ->
                 "${params.project_name}_${files.size()}_samples_notmerged"
             }
-            part_C_shadow(part_B_shadow.out.table, shadow_basename_ch)
+            part_C_shadow(part_B_shadow.out.for_part_c, shadow_basename_ch)
         }
     }
 }
@@ -297,7 +315,7 @@ workflow from_fastq {
             def basename_ch = b_fasta.map { files ->
                 "${params.project_name}_${files.size()}_samples"
             }
-            part_C(part_B.out.table, basename_ch)
+            part_C(part_B.out.for_part_c, basename_ch)
         }
 
         // [S78]: the shadow Part B / Part C path is opt-in. When
@@ -323,7 +341,7 @@ workflow from_fastq {
                 def shadow_basename_ch = s_fasta.map { files ->
                     "${params.project_name}_${files.size()}_samples_notmerged"
                 }
-                part_C_shadow(part_B_shadow.out.table, shadow_basename_ch)
+                part_C_shadow(part_B_shadow.out.for_part_c, shadow_basename_ch)
             }
         }
     }

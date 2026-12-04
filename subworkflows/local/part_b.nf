@@ -199,8 +199,11 @@ workflow part_B {
 
     // [S15] (D05): two-part form of the final table, published in
     // place of <basename>_table.tsv.
+    // [S146]: Part C then reads the _clusters.tsv.
+    def part_c_input = final_table
     if ( coerce_bool(params.split_occurrence_table) ) {
         split_occurrence_table(final_table, basename)
+        part_c_input = split_occurrence_table.out.clusters
     }
 
     emit:
@@ -208,6 +211,9 @@ workflow part_B {
     // --recluster_id is set, otherwise the post-mumu table. Consumed by
     // part_C when Part B and Part C run end-to-end.
     table = final_table
+    // [S146] (D05): what Part C reads — the final table, or its
+    // <basename>_clusters.tsv with --split_occurrence_table.
+    for_part_c = part_c_input
 }
 
 
@@ -335,8 +341,11 @@ workflow part_B_shadow {
     )
 
     // [S15] (D05): the split applies to the shadow path too.
+    // [S146]: Part C then reads the _clusters.tsv.
+    def part_c_input = final_table
     if ( coerce_bool(params.split_occurrence_table) ) {
         split_occurrence_table(final_table, basename)
+        part_c_input = split_occurrence_table.out.clusters
     }
 
     emit:
@@ -346,4 +355,7 @@ workflow part_B_shadow {
     // only; calling it twice from the same scope is forbidden in
     // DSL2.
     table = final_table
+    // [S146] (D05): what Part C reads — the final table, or its
+    // <basename>_clusters.tsv with --split_occurrence_table.
+    for_part_c = part_c_input
 }
