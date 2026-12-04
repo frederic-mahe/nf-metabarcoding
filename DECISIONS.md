@@ -180,8 +180,9 @@ standalone tables landed.
 **Blocks:** `[S15]` (sub-questions 1–5 resolved, unblocking Part B
 implementation; sub-question 6 affects Part C output only and is
 deferred)
-**Status:** `partial` — sub-questions 1–5 resolved 2026-05-24, Part B
-details settled 2026-12-04; sub-questions 6 and 7 (Part C) open
+**Status:** `resolved` — sub-questions 1–5 resolved 2026-05-24, Part B
+details and sub-questions 6–7 settled 2026-12-04; Part C side to be
+specified and implemented
 
 `[S15]` promises a wide single-table form and a sparse two-table form
 selected by `--split-occurrence-table`. The original spec wording
@@ -263,6 +264,10 @@ long form does not change with the assignment, so it is not written
 again. Still open: whether `_table_assigned.tsv` is then still
 published (add) or not (replace, as Part B does).
 
+**Resolution of sub-question 6 (2026-12-04, developer):** **replace**.
+In split mode Part C publishes `<basename>_clusters_assigned.tsv` and
+no `<basename>_table_assigned.tsv`, the same rule as Part B's pair.
+
 **Sub-question 7 — Part C standalone on a split run (OPEN, goal
 agreed 2026-12-04):** standalone Part C reads a single table
 (`--occurrence_table`, `[S48]`) and finds the shadow table as a
@@ -273,6 +278,23 @@ decide: how the pair is passed (one flag naming either file and the
 sibling found by name, or two flags), how the shadow pair is found,
 and whether `--majority_assignment` (`[S66]`), which needs the
 per-sample counts, rebuilds the single table or reads the long form.
+
+**Resolution of sub-question 7 (2026-12-04, developer):**
+
+- **input:** `--occurrence_table` is reused. Given a file named
+  `<basename>_clusters.tsv`, Part C runs in split mode and reads the
+  `<basename>_occurrences.tsv` sibling, found by name; no new
+  input-mode flag ([S02]).
+- **shadow pair:** found by name, as in `[S62]`:
+  `<basename>_notmerged_clusters.tsv` next to the regular file runs
+  shadow Part C on it.
+- **`--majority_assignment`:** the premise above was wrong.
+  `bin/majority_assignment.py` reads only the `OTU`, `amplicon` and
+  `references` columns, by header name, and never the per-sample
+  counts. In split mode it reads `_clusters_assigned.tsv` as it is: no
+  wide table is rebuilt, the long form is not needed, and the helper
+  does not change. (The developer had picked "read the long form",
+  i.e. no intermediate wide table; this meets that choice.)
 
 
 ## D06 — Input model: validated samplesheet vs in-process folder-glob
