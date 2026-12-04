@@ -9,6 +9,15 @@ version here must match `manifest.version` in
 
 ## [Unreleased]
 
+### Added
+
+- `--split_occurrence_table` publishes Part B's occurrence table as
+  two files instead of `<basename>_table.tsv`:
+  `<basename>_clusters.tsv`, the per-OTU metadata, and
+  `<basename>_occurrences.tsv`, one `OTU`, `sample`, `abundance` row
+  for each non-zero count. The shadow path is split the same way. Part
+  C still publishes a single assigned table (`D05`, `[S15]`).
+
 ## [0.9.0] - 2026-12-03
 
 ### Added
