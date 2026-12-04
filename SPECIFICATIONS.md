@@ -472,10 +472,8 @@ the latter case.
   The two forms carry the same information modulo layout. The split
   applies to both the regular and the shadow ([S56]) Part B paths,
   and with or without re-clustering ([S105]): it is applied to Part
-  B's final table. When Part C runs after Part B in the same run, it
-  still reads the single table from the work directory and publishes
-  `<basename>_table_assigned.tsv` (`D05` sub-question 6 decides what
-  it publishes in split mode).
+  B's final table. Part C then runs in split mode and publishes
+  `<basename>_clusters_assigned.tsv` ([S146]).
   - **Pass when:** `bin/split_occurrence_table.py` turns a single
     table into a `_clusters.tsv` whose rows are the table's first 13
     columns, and an `_occurrences.tsv` with exactly one row per
@@ -1582,6 +1580,8 @@ from placeholder values to real taxonomic assignments.
     and emits a fasta of representatives with header
     `<amplicon>;size=<abundance>;`; the assignment is then spliced
     back onto the table as `<basename>_table_assigned.tsv` ([S51]).
+    A `<basename>_clusters.tsv` ([S15]) is read the same way and
+    gives `<basename>_clusters_assigned.tsv` instead ([S146]).
   - **Fasta input** (`--representatives_fasta`): the extraction step
     and the occurrence-table join are skipped. The supplied fasta is
     fed straight to the assignment selected by `--taxonomy_method`
@@ -1761,6 +1761,43 @@ from placeholder values to real taxonomic assignments.
     references columns overwritten; rows missing from the
     assignments pass through unchanged; the input `_table.tsv`
     is not modified.
+- `[S146]` Part C runs in **split mode** when its input table is the
+  `<basename>_clusters.tsv` of a split Part B run ([S15], `D05`):
+    - **end-to-end** (Part B then Part C in the same run, regular and
+      shadow paths): with `--split_occurrence_table`, Part C reads
+      Part B's `_clusters.tsv` instead of the single table;
+    - **standalone**: when the file named by `--occurrence_table`
+      ends with `_clusters.tsv`; `<basename>` is the file name minus
+      that suffix. `--split_occurrence_table` plays no part here: the
+      file name alone selects the mode. Any other name is read as a
+      single table, as before ([S48]).
+
+  In split mode the extraction ([S48]) and the splice ([S51]) work on
+  the 13 metadata columns as they do on the single table, and Part C
+  publishes `<basename>_clusters_assigned.tsv` in place of
+  `<basename>_table_assigned.tsv` (replace, as Part B does). The
+  `<basename>_occurrences.tsv` sibling is not read, not required (a
+  missing sibling is ignored) and not published again: the assignment
+  does not change it. The shadow sibling ([S62]) is
+  `<basename>_notmerged_clusters.tsv`, and shadow Part C then
+  publishes `<basename>_notmerged_clusters_assigned.tsv`.
+  `--majority_assignment` ([S66]) reads `_clusters_assigned.tsv`, which
+  holds the `OTU`, `amplicon` and `references` columns it needs; its
+  `<basename>_taxonomy_stampa_majority.tsv` is unchanged. A header-only
+  `_clusters.tsv` gives a header-only `_clusters_assigned.tsv` (the
+  [S51] empty-input contract).
+  - **Pass when:** a Part B → Part C run with
+    `--split_occurrence_table` publishes `<basename>_clusters_assigned.tsv`
+    and no `_table_assigned.tsv`, with the assigned taxonomy in the
+    `taxonomy` column; a standalone Part C run with
+    `--occurrence_table <basename>_clusters.tsv` and no
+    `_occurrences.tsv` next to it publishes
+    `<basename>_clusters_assigned.tsv`; with
+    `<basename>_notmerged_clusters.tsv` next to it, `--recover_unmerged`
+    and `--reference_dataset_sintax`, it also publishes
+    `<basename>_notmerged_clusters_assigned.tsv`; with
+    `--majority_assignment`, it publishes
+    `<basename>_taxonomy_stampa_majority.tsv`.
 - `[S52]` **Retired.** Was: Part A's `filter_and_convert_to_fasta`
   normalised every `U`/`u` to `T`/`t` to defend the shadow Part B
   U-masking scheme. With the A-padding redesign ([S04] / [S63]),
@@ -1915,7 +1952,8 @@ from placeholder values to real taxonomic assignments.
   When Part C runs, these additional data artefacts are published into
   the same directory (they are not Part B intermediates and are not
   covered by the Part B whitelist above):
-    - `<basename>_table_assigned.tsv` — the joined occurrence table
+    - `<basename>_table_assigned.tsv` — the joined occurrence table,
+      or `<basename>_clusters_assigned.tsv` in split mode ([S146]),
       ([S51]); on the shadow path its sibling
       `<basename>_notmerged_table_assigned.tsv` ([S50]);
     - the standalone taxonomy table, named per assignment method
@@ -2003,7 +2041,9 @@ from placeholder values to real taxonomic assignments.
 - `[S62]` In Part C **standalone mode** (`--occurrence_table
   /path/to/<basename>_table.tsv`), the workflow looks for a
   shadow occurrence-table sibling at
-  `<dirname>/<basename>_notmerged_table.tsv`. If `--recover_unmerged`
+  `<dirname>/<basename>_notmerged_table.tsv` (or
+  `<basename>_notmerged_clusters.tsv` when the input is a
+  `_clusters.tsv`, [S146]). If `--recover_unmerged`
   is set ([S78]) **and** that file exists **and**
   `--reference_dataset_sintax` is set ([S64]),
   `part_C_shadow` ([S50]) runs on the sibling alongside the
@@ -2142,7 +2182,8 @@ from placeholder values to real taxonomic assignments.
   path ([S49] / [S51]), after `update_occurrence_table`. When set, the
   process `compute_majority_assignment` runs
   `bin/majority_assignment.py` on the regular assigned table
-  (`<basename>_table_assigned.tsv`, [S51]) plus the stampa-formatted
+  (`<basename>_table_assigned.tsv`, [S51], or
+  `<basename>_clusters_assigned.tsv` in split mode, [S146]) plus the stampa-formatted
   `--reference_dataset` ([S47]), and publishes an **independent** table
   `<basename>_taxonomy_stampa_majority.tsv` under `--results_folder`
   (a sibling of [S51]'s output — the assigned table is not modified).

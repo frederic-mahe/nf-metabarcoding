@@ -284,7 +284,9 @@ per-sample counts, rebuilds the single table or reads the long form.
 - **input:** `--occurrence_table` is reused. Given a file named
   `<basename>_clusters.tsv`, Part C runs in split mode and reads the
   `<basename>_occurrences.tsv` sibling, found by name; no new
-  input-mode flag ([S02]).
+  input-mode flag ([S02]). Assignment needs only the metadata
+  columns, so a missing `_occurrences.tsv` is ignored (developer,
+  2026-12-04).
 - **shadow pair:** found by name, as in `[S62]`:
   `<basename>_notmerged_clusters.tsv` next to the regular file runs
   shadow Part C on it.
@@ -295,6 +297,8 @@ per-sample counts, rebuilds the single table or reads the long form.
   wide table is rebuilt, the long form is not needed, and the helper
   does not change. (The developer had picked "read the long form",
   i.e. no intermediate wide table; this meets that choice.)
+
+Specified as `[S146]`.
 
 
 ## D06 — Input model: validated samplesheet vs in-process folder-glob
