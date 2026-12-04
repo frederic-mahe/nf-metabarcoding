@@ -1,0 +1,49 @@
+nextflow_process {
+
+    name "split_occurrence_table"
+    script "modules/local/part_b/split_occurrence_table.nf"
+    process "split_occurrence_table"
+
+    test("splits the final table into _clusters.tsv and _occurrences.tsv") {
+        // COVERAGE: [S15]
+        tag "ci"
+        when {
+            process {
+                """
+                input[0] = file("\${projectDir}/tests/data/rebuild_table_after_mumu/expected_output")
+                input[1] = "proj_3_samples"
+                """
+            }
+        }
+        then {
+            assert process.success
+
+            def clusters = path(process.out.clusters.get(0))
+            def occurrences = path(process.out.occurrences.get(0))
+            assert clusters.toString().endsWith("proj_3_samples_clusters.tsv")
+            assert occurrences.toString().endsWith("proj_3_samples_occurrences.tsv")
+
+            def table = file(
+                "${projectDir}/tests/data/rebuild_table_after_mumu/expected_output"
+            ).readLines().collect { it.split("\t", -1) as List }
+            def samples = table[0].subList(13, table[0].size())
+
+            // _clusters.tsv: the first 13 columns of every table line.
+            assert clusters.readLines() ==
+                table.collect { it.subList(0, 13).join("\t") }
+
+            // _occurrences.tsv: one row per non-zero sample cell.
+            def expected = ["OTU\tsample\tabundance"]
+            table.drop(1).each { row ->
+                samples.eachWithIndex { sample, i ->
+                    def value = row[13 + i]
+                    if (value != "0") {
+                        expected << [row[0], sample, value].join("\t")
+                    }
+                }
+            }
+            assert expected.size() > 1 : "fixture has no non-zero cell"
+            assert occurrences.readLines() == expected
+        }
+    }
+}

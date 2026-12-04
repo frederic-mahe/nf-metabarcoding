@@ -1076,6 +1076,71 @@ nextflow_pipeline {
         }
     }
 
+    test("--split_occurrence_table publishes _clusters.tsv + _occurrences.tsv instead of _table.tsv") {
+        // COVERAGE: [S15], [S59]
+        // Without the flag, the [S59] whitelist test above shows that
+        // occurrence_table/ holds no split pair.
+        tag "ci"
+        when {
+            params {
+                project_name           = "split"
+                results_folder         = "${outputDir}/split_results"
+                fasta_folder           = "${projectDir}/tests/data/part_b"
+                recover_unmerged       = true
+                split_occurrence_table = true
+                threads                = 1
+            }
+        }
+        then {
+            assert workflow.success
+
+            def resultDir = "${outputDir}/split_results/occurrence_table"
+            def bases = ["split_3_samples", "split_1_samples_notmerged"]
+
+            // [S59]: the pair replaces _table.tsv; _table.fas stays.
+            def expected = []
+            bases.each { base ->
+                expected << "${base}_clusters.tsv"
+                expected << "${base}_occurrences.tsv"
+                expected << "${base}_table.fas"
+            }
+            def actual = file(resultDir).listFiles()*.name.toList().sort()
+            assert actual == expected.sort() :
+                "occurrence_table mismatch.\nexpected: ${expected.sort()}\nactual:   ${actual}"
+
+            bases.each { base ->
+                def clusters = file("${resultDir}/${base}_clusters.tsv").readLines()
+                def occurrences = file("${resultDir}/${base}_occurrences.tsv").readLines()
+                assert clusters[0].split("\t").size() == 13
+                assert clusters[0].startsWith("OTU\ttotal\tcloud\tamplicon")
+                assert occurrences[0] == "OTU\tsample\tabundance"
+                assert clusters.size() > 1 : "no OTU in ${base}_clusters.tsv"
+
+                // Each OTU's occurrences add up to its total.
+                def sums = [:].withDefault { 0L }
+                occurrences.drop(1).each { line ->
+                    def (otu, sample, abundance) = line.split("\t") as List
+                    assert abundance != "0" : "zero cell in ${base}: ${line}"
+                    sums[otu] += abundance as long
+                }
+                clusters.drop(1).each { line ->
+                    def cols = line.split("\t") as List
+                    assert sums[cols[0]] == (cols[1] as long) :
+                        "${base}: OTU ${cols[0]} total ${cols[1]}, occurrences sum ${sums[cols[0]]}"
+                }
+            }
+
+            // The empty sample E has no row ([S09]); the shadow table
+            // only knows S1_notmerged.
+            def samples = { base ->
+                file("${resultDir}/${base}_occurrences.tsv").readLines()
+                    .drop(1).collect { it.split("\t")[1] }.unique().sort()
+            }
+            assert samples("split_3_samples") == ["S1", "S2"]
+            assert samples("split_1_samples_notmerged") == ["S1_notmerged"]
+        }
+    }
+
     test("Part A → Part B end-to-end on the paired_merge_ok fixture") {
         // COVERAGE: [S01], [S27]
         tag "ci"
