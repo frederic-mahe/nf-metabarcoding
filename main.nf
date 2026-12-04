@@ -196,7 +196,7 @@ workflow from_fasta {
         def basename_ch = fasta_list.map { files ->
             "${params.project_name}_${files.size()}_samples"
         }
-        part_C(part_B.out.table, basename_ch)
+        part_C(part_B.out.for_part_c, basename_ch)
     }
 
     // [S78]: the shadow Part B / Part C path is opt-in. When
@@ -212,7 +212,7 @@ workflow from_fasta {
             def shadow_basename_ch = s_fasta_list.map { files ->
                 "${params.project_name}_${files.size()}_samples_notmerged"
             }
-            part_C_shadow(part_B_shadow.out.table, shadow_basename_ch)
+            part_C_shadow(part_B_shadow.out.for_part_c, shadow_basename_ch)
         }
     }
 }
@@ -313,7 +313,7 @@ workflow from_fastq {
             def basename_ch = b_fasta.map { files ->
                 "${params.project_name}_${files.size()}_samples"
             }
-            part_C(part_B.out.table, basename_ch)
+            part_C(part_B.out.for_part_c, basename_ch)
         }
 
         // [S78]: the shadow Part B / Part C path is opt-in. When
@@ -339,7 +339,7 @@ workflow from_fastq {
                 def shadow_basename_ch = s_fasta.map { files ->
                     "${params.project_name}_${files.size()}_samples_notmerged"
                 }
-                part_C_shadow(part_B_shadow.out.table, shadow_basename_ch)
+                part_C_shadow(part_B_shadow.out.for_part_c, shadow_basename_ch)
             }
         }
     }
