@@ -125,6 +125,10 @@ that the two versions match (`[S77]`,
 `tests/python/test_version_sync.py`), so a half-finished bump fails the
 build rather than shipping.
 
+The "Try it" section of [`README.md`](README.md) pins the release in
+its `nextflow run frederic-mahe/nf-metabarcoding -r vX.Y.Z` examples:
+bump that tag too once the new release is tagged. CI does not check it.
+
 
 ## Status
 

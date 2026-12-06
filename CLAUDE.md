@@ -19,6 +19,8 @@ Authoritative documents:
 - [`tests/README.md`](tests/README.md) — how to run the suite
 - [`tests/COVERAGE.md`](tests/COVERAGE.md) — `[Sxx]` → test mapping
 - [`README.md`](README.md) — user-facing entry point
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — developer entry point
+  (project layout, test prerequisites, releasing)
 
 
 ### Guidelines

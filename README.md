@@ -431,10 +431,9 @@ with containers" above):
 
 ```bash
 nextflow run main.nf -profile slurm,singularity \
-    --fastq_folder    /scratch/me/run17 \
-    --slurm_queue     normal \
-    --dataset_size_gb 20 \
-    --threads         8
+    --fastq_folder /scratch/me/run17 \
+    --slurm_queue  normal \
+    --threads      8
 ```
 
 If your cluster has a pre-configured profile (`abims`, `genotoul`,
