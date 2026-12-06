@@ -402,6 +402,19 @@ Initial release.
 - Part C — taxonomic assignment (stampa scatter-gather and the sintax
   shadow path), with optional majority-rule assignment.
 - `--input` samplesheet input and the unified `--outdir` output layout.
+  **Breaking:** earlier versions published Part A artefacts back into
+  `--fastq_folder` and Part B/C artefacts into `--results_folder`. As
+  of 0.1.0 everything goes under `--outdir`. `--results_folder` still
+  works as a **deprecated alias** for `--outdir` (with a warning), but
+  the files now live in the `occurrence_table/` sub-directory rather
+  than at the top level — update any scripts that read
+  `<results_folder>/*.tsv` to `<outdir>/occurrence_table/*.tsv`.
+  Per-step `*.log` files also moved out of the data directories into a
+  dedicated `<outdir>/logs/` tree grouped by pipeline stage
+  (`logs/part_a/per_sample/`, `logs/part_b/`, `logs/part_c/`), and the
+  read-count summary is published to
+  `logs/part_a/<basename>_read_counts.tsv` — update any scripts that
+  read logs from `per_sample/` or `occurrence_table/`.
 - Execution profiles: `slurm`, `conda`, `modules`, container engines
   (`docker` / `podman` / `singularity` / `apptainer` via Seqera Wave),
   and a self-contained `demo` profile.
