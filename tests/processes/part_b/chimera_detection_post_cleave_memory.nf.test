@@ -1,0 +1,46 @@
+nextflow_process {
+
+    name "dataset-bound memory: chimera_detection_post_cleave (slurm profile)"
+    script "modules/local/part_b/chimera_detection_post_cleave.nf"
+    process "chimera_detection_post_cleave"
+    profile "slurm"
+    config "tests/config/slurm_on_local_executor.config"
+
+    // [S79] (D32): under -profile slurm the dataset-bound Part B steps ask
+    // for max(factor x staged input bytes, 2 GiB) x attempt. Evaluated on
+    // the local executor, in stub mode (the tool never reads the inputs),
+    // and read back from the task trace (memory column). The inputs are
+    // sparse files: large on paper, no data on disk. Factor for
+    // chimera_detection_post_cleave: 3. Inputs: representatives, cleaved_representatives, replaced_seeds, pre_cleave_log, basename.
+
+    test("asks for 3 x the total size of its file inputs") {
+        // COVERAGE: [S79]
+        tag "ci"
+        options "-stub"
+        when {
+            params { threads = 1 }
+            process {
+                """
+                def sparse = { name, bytes ->
+                    def f = workDir.resolve(name).toFile()
+                    def raf = new RandomAccessFile(f, "rw")
+                    raf.setLength(bytes)
+                    raf.close()
+                    file(f.toString())
+                }
+                input[0] = sparse.call("test_1f_representatives.fas", 536870912L)
+                input[1] = sparse.call("test_1f_representatives.fas2", 536870912L)
+                input[2] = sparse.call("test_1f.cleaved", 0L)
+                input[3] = sparse.call("test_1f_representatives.log", 0L)
+                input[4] = "test"
+                """
+            }
+        }
+        then {
+            assert process.success
+            // memory column of the task trace
+            def trace = new File("${metaDir}/trace.csv").readLines()*.split("\t")
+            assert trace[1][trace[0].toList().indexOf("memory")] == "3 GB"
+        }
+    }
+}

@@ -1,0 +1,36 @@
+nextflow_function {
+
+    name "dataset_size_deprecation"
+    script "modules/local/functions.nf"
+    function "dataset_size_deprecation"
+
+    // [S147] (D32): --dataset_size_gb is deprecated; when set it still
+    // overrides the [S79] memory rule, and the run logs one startup
+    // warning. Input: dataset_size_gb.
+
+    test("unset gives no warning") {
+        // COVERAGE: [S147]
+        tag "ci"
+        when { function { """
+            input[0] = null
+        """ } }
+        then {
+            assert function.success
+            assert function.result == null
+        }
+    }
+
+    test("set gives one warning naming the parameter, within 73 characters") {
+        // COVERAGE: [S147], [S134]
+        tag "ci"
+        when { function { """
+            input[0] = 20
+        """ } }
+        then {
+            assert function.success
+            assert function.result ==
+                "--dataset_size_gb is deprecated: memory now follows the input files"
+            assert function.result.size() <= 73
+        }
+    }
+}

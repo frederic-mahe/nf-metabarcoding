@@ -3230,12 +3230,12 @@ with itself. A pattern with equal sides is rejected (`[S67]`).
   useful, it goes to the Nextflow log file only (`log.debug`), and
   the console line points to `.nextflow.log` (`[S117]`, `[S126]`).
   The pooling summary (`[S129]`), logged with `log.info`, obeys the
-  same limit. Covered warnings: the unset slurm size hints
-  (`[S79]`), the deprecated `--results_folder` alias (`[S71]`), the
+  same limit. Covered warnings: the deprecated `--dataset_size_gb`
+  (`[S147]`), the deprecated `--results_folder` alias (`[S71]`), the
   skipped startup format check on a bzip2 reference, the fastq
   discovery warnings (`[S126]`) and the reference-check warnings
   (`[S117]`).
-  - **Pass when:** every message `resource_size_warnings` returns is
+  - **Pass when:** the message `dataset_size_deprecation` returns is
     at most 73 characters long; a run with `--results_folder` and a
     bzip2-compressed `--reference_dataset` logs both warnings with
     `log.warn`, each at most 73 characters long, and every warning

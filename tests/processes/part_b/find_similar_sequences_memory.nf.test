@@ -1,0 +1,42 @@
+nextflow_process {
+
+    name "dataset-bound memory: find_similar_sequences (slurm profile)"
+    script "modules/local/part_b/find_similar_sequences.nf"
+    process "find_similar_sequences"
+    profile "slurm"
+    config "tests/config/slurm_on_local_executor.config"
+
+    // [S79] (D32): under -profile slurm the dataset-bound Part B steps ask
+    // for max(factor x staged input bytes, 2 GiB) x attempt. Evaluated on
+    // the local executor, in stub mode (the tool never reads the inputs),
+    // and read back from the task trace (memory column). The inputs are
+    // sparse files: large on paper, no data on disk. Factor for
+    // find_similar_sequences: 8. Inputs: otu_fasta.
+
+    test("asks for 8 x the size of the OTU fasta") {
+        // COVERAGE: [S79]
+        tag "ci"
+        options "-stub"
+        when {
+            params { threads = 1 }
+            process {
+                """
+                def sparse = { name, bytes ->
+                    def f = workDir.resolve(name).toFile()
+                    def raf = new RandomAccessFile(f, "rw")
+                    raf.setLength(bytes)
+                    raf.close()
+                    file(f.toString())
+                }
+                input[0] = sparse.call("test_otus.fas", 1073741824L)
+                """
+            }
+        }
+        then {
+            assert process.success
+            // memory column of the task trace
+            def trace = new File("${metaDir}/trace.csv").readLines()*.split("\t")
+            assert trace[1][trace[0].toList().indexOf("memory")] == "8 GB"
+        }
+    }
+}
