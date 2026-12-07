@@ -36,13 +36,11 @@ params {
     slurm_array_size = 50
 
     // --- resource scaling (consumed by `-profile slurm`) ---------------
-    // Approximate input size in GB; the memory-bound steps scale their
-    // RAM request off it (see conf/slurm.config). Leaving it unset
-    // triggers a startup warning ([S79]) because the steps then fall
-    // back to fixed memory that may OOM a large run. The taxonomic
-    // assignment steps size themselves from the reference file
-    // ([S141]); --reference_size_gb is deprecated ([S142]).
-    dataset_size_gb   = 20
+    // Nothing to set: the whole-dataset Part B steps size their memory
+    // from their input files ([S79]) and the taxonomic assignment steps
+    // from the reference file ([S141]); see conf/slurm.config.
+    // --dataset_size_gb ([S147]) and --reference_size_gb ([S142]) are
+    // deprecated.
 
     // Resource ceiling clamped onto every (escalating) request so a step
     // never asks for more than the largest node a partition offers.
@@ -60,8 +58,8 @@ params {
 }
 
 // --- per-step resource overrides (optional) ----------------------------
-// The dataset/reference size hints above scale the memory-bound steps
-// proportionally. To override a *single* step instead — e.g. give the
+// The memory-bound steps size themselves from their input files and
+// reference. To override a *single* step instead — e.g. give the
 // heaviest step (swarm fastidious global clustering) a fixed, larger
 // allocation on your cluster — set it directly by process name. These
 // win over the slurm-profile defaults. Uncomment and adjust as needed.

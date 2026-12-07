@@ -1,0 +1,94 @@
+nextflow_process {
+
+    name "dataset-bound memory: global_dereplication (slurm profile)"
+    script "modules/local/part_b/global_dereplication.nf"
+    process "global_dereplication"
+    profile "slurm"
+    config "tests/config/slurm_on_local_executor.config"
+
+    // [S79] (D32): under -profile slurm the dataset-bound Part B steps ask
+    // for max(factor x staged input bytes, 2 GiB) x attempt, or the
+    // former rule when the deprecated --dataset_size_gb is set ([S147]).
+    // The rule is evaluated on the local executor, in stub mode (the tool
+    // never reads the inputs), and read back from the task trace (memory
+    // column). The inputs are sparse files: their size is 1 GiB on paper,
+    // with no data on disk. Factor for global_dereplication: 3.
+    // Inputs: fastas (one .fas per sample), basename.
+
+    test("asks for 3 x the total size of the per-sample fasta files") {
+        // COVERAGE: [S79]
+        tag "ci"
+        options "-stub"
+        when {
+            params { threads = 1 }
+            process {
+                """
+                def sparse = { name, bytes ->
+                    def f = workDir.resolve(name).toFile()
+                    def raf = new RandomAccessFile(f, "rw")
+                    raf.setLength(bytes)
+                    raf.close()
+                    file(f.toString())
+                }
+                input[0] = [sparse.call("s1.fas", 536870912L), sparse.call("s2.fas", 536870912L)]
+                input[1] = "test"
+                """
+            }
+        }
+        then {
+            assert process.success
+            // memory column of the task trace
+            def trace = new File("${metaDir}/trace.csv").readLines()*.split("\t")
+            assert trace[1][trace[0].toList().indexOf("memory")] == "3 GB"
+        }
+    }
+
+    test("small inputs get the 2 GB floor") {
+        // COVERAGE: [S79]
+        tag "ci"
+        options "-stub"
+        when {
+            params { threads = 1 }
+            process {
+                """
+                def fas = workDir.resolve("s1.fas")
+                fas.text = '>amp1;size=10;\\nACGTACGTACGTACGTACGTACGTACGTACGT\\n'
+                input[0] = [file(fas.toString())]
+                input[1] = "test"
+                """
+            }
+        }
+        then {
+            assert process.success
+            // memory column of the task trace
+            def trace = new File("${metaDir}/trace.csv").readLines()*.split("\t")
+            assert trace[1][trace[0].toList().indexOf("memory")] == "2 GB"
+        }
+    }
+
+    test("--dataset_size_gb overrides the input size with the former rule") {
+        // COVERAGE: [S79], [S147]
+        tag "ci"
+        options "-stub"
+        when {
+            params {
+                threads = 1
+                dataset_size_gb = 5
+            }
+            process {
+                """
+                def fas = workDir.resolve("s1.fas")
+                fas.text = '>amp1;size=10;\\nACGTACGTACGTACGTACGTACGTACGTACGT\\n'
+                input[0] = [file(fas.toString())]
+                input[1] = "test"
+                """
+            }
+        }
+        then {
+            assert process.success
+            // memory column of the task trace
+            def trace = new File("${metaDir}/trace.csv").readLines()*.split("\t")
+            assert trace[1][trace[0].toList().indexOf("memory")] == "5 GB"
+        }
+    }
+}

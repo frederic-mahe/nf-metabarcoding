@@ -185,9 +185,9 @@ fixed layout:
 The `pipeline_info/` reports (`[S84]`) are Nextflow's own execution
 records. `execution_trace.txt` and `execution_report.html` list the
 requested vs observed CPU/memory/time and the real `peak_rss` /
-`realtime` per task — the easiest way to size `--dataset_size_gb` (or
-a per-step override) when tuning the pipeline for a new cluster (see
-"Running on an HPC cluster").
+`realtime` per task — the easiest way to check the memory each step
+asks for, or to choose a per-step override, when tuning the pipeline
+for a new cluster (see "Running on an HPC cluster").
 
 Inputs are never written to — `--fastq_folder` / `--fasta_folder` are
 read-only. `--results_folder` is a deprecated alias for `--outdir`;
@@ -431,10 +431,9 @@ with containers" above):
 
 ```bash
 nextflow run main.nf -profile slurm,singularity \
-    --fastq_folder    /scratch/me/run17 \
-    --slurm_queue     normal \
-    --dataset_size_gb 20 \
-    --threads         8
+    --fastq_folder /scratch/me/run17 \
+    --slurm_queue  normal \
+    --threads      8
 ```
 
 If your cluster has a pre-configured profile (`abims`, `genotoul`,
@@ -447,8 +446,8 @@ node inside `tmux` or `screen`, and add `-resume` to pick up an
 interrupted run.
 
 [`docs/hpc.md`](docs/hpc.md) covers the rest: the `conda` and
-`modules` variants, how resources are sized (`--threads`,
-`--dataset_size_gb`, job arrays, retries), the cluster profiles and
+`modules` variants, how resources are sized (`--threads`, memory
+from the input files, job arrays, retries), the cluster profiles and
 how to add your own, `site.config` tuning, and air-gapped clusters.
 
 

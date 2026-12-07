@@ -1,0 +1,69 @@
+nextflow_process {
+
+    name "dataset-bound memory: global_clustering (slurm profile)"
+    script "modules/local/part_b/global_clustering.nf"
+    process "global_clustering"
+    profile "slurm"
+    config "tests/config/slurm_on_local_executor.config"
+
+    // [S79] (D32): under -profile slurm the dataset-bound Part B steps ask
+    // for max(factor x staged input bytes, 2 GiB) x attempt. Evaluated on
+    // the local executor, in stub mode (the tool never reads the inputs),
+    // and read back from the task trace (memory column). The inputs are
+    // sparse files: large on paper, no data on disk. Factor for
+    // global_clustering: 3. Inputs: global_fasta, basename.
+
+    test("asks for 3 x the size of the dereplicated fasta") {
+        // COVERAGE: [S79]
+        tag "ci"
+        options "-stub"
+        when {
+            params { threads = 1 }
+            process {
+                """
+                def sparse = { name, bytes ->
+                    def f = workDir.resolve(name).toFile()
+                    def raf = new RandomAccessFile(f, "rw")
+                    raf.setLength(bytes)
+                    raf.close()
+                    file(f.toString())
+                }
+                input[0] = sparse.call("test.fas", 1073741824L)
+                input[1] = "test"
+                """
+            }
+        }
+        then {
+            assert process.success
+            // memory column of the task trace
+            def trace = new File("${metaDir}/trace.csv").readLines()*.split("\t")
+            assert trace[1][trace[0].toList().indexOf("memory")] == "3 GB"
+        }
+    }
+
+    test("--dataset_size_gb overrides the input size with the former rule (3 x)") {
+        // COVERAGE: [S79], [S147]
+        tag "ci"
+        options "-stub"
+        when {
+            params {
+                threads = 1
+                dataset_size_gb = 2
+            }
+            process {
+                """
+                def fas = workDir.resolve("test.fas")
+                fas.text = '>amp1;size=10;\\nACGTACGTACGTACGTACGTACGTACGTACGT\\n'
+                input[0] = file(fas.toString())
+                input[1] = "test"
+                """
+            }
+        }
+        then {
+            assert process.success
+            // memory column of the task trace
+            def trace = new File("${metaDir}/trace.csv").readLines()*.split("\t")
+            assert trace[1][trace[0].toList().indexOf("memory")] == "6 GB"
+        }
+    }
+}

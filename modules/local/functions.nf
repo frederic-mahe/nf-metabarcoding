@@ -641,27 +641,16 @@ def validate_params() {
 }
 
 
-def resource_size_warnings(profile, dataset_size_gb) {
-    // [S79]: the slurm profile scales the dataset-bound steps off
-    // --dataset_size_gb; when that hint is unset the steps fall back to
-    // fixed defaults that can be far too small for a large run and OOM
-    // mid-pipeline. Return a startup warning for the unset hint so a
-    // forgotten flag surfaces immediately instead of as a kill deep in
-    // the run. Pure (no params / no `workflow` access) so it is
-    // unit-testable; the entry workflow reads `workflow.profile` + params
-    // and prints whatever this returns. The resource tiers only exist
-    // under `-profile slurm`, so outside it this is silent. The
-    // taxonomic-assignment steps follow their reference file instead
-    // ([S141]), so D28 dropped the --reference_size_gb warning.
-    def warnings = []
-    if ( !profile || !profile.toString().tokenize(',').contains('slurm') ) {
-        return warnings
-    }
+def dataset_size_deprecation(dataset_size_gb) {
+    // [S147] (D32): --dataset_size_gb is deprecated. It still overrides
+    // the memory the dataset-bound Part B steps compute from their input
+    // files ([S79]); when set, return one startup warning (null
+    // otherwise). [S134]: at most 73 characters. D32 dropped the former
+    // [S79] warning for an unset --dataset_size_gb.
     if ( !dataset_size_gb ) {
-        // [S134]: at most 73 characters (80 columns with "WARN: ")
-        warnings << "--dataset_size_gb unset: big datasets may run out of memory"
+        return null
     }
-    return warnings
+    return "--dataset_size_gb is deprecated: memory now follows the input files"
 }
 
 

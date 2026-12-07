@@ -1,0 +1,53 @@
+nextflow_process {
+
+    name "dataset-bound memory: build_occurrence_table (slurm profile)"
+    script "modules/local/part_b/build_occurrence_table.nf"
+    process "build_occurrence_table"
+    profile "slurm"
+    config "tests/config/slurm_on_local_executor.config"
+
+    // [S79] (D32): under -profile slurm the dataset-bound Part B steps ask
+    // for max(factor x staged input bytes, 2 GiB) x attempt. Evaluated on
+    // the local executor, in stub mode (the tool never reads the inputs),
+    // and read back from the task trace (memory column). The inputs are
+    // sparse files: large on paper, no data on disk. Factor for
+    // build_occurrence_table: 2. Inputs: representatives(_2), stats(_2), swarms(_2), uchime(_2), quality, distribution, basename, sample_ids.
+
+    test("asks for 2 x the total size of its file inputs") {
+        // COVERAGE: [S79]
+        tag "ci"
+        options "-stub"
+        when {
+            params { threads = 1 }
+            process {
+                """
+                def sparse = { name, bytes ->
+                    def f = workDir.resolve(name).toFile()
+                    def raf = new RandomAccessFile(f, "rw")
+                    raf.setLength(bytes)
+                    raf.close()
+                    file(f.toString())
+                }
+                input[0] = sparse.call("reps.fas", 1073741824L)
+                input[1] = sparse.call("reps.fas2", 0L)
+                input[2] = sparse.call("global.stats", 0L)
+                input[3] = sparse.call("cleaved.stats", 0L)
+                input[4] = sparse.call("global.swarms", 1073741824L)
+                input[5] = sparse.call("cleaved.swarms", 0L)
+                input[6] = sparse.call("global.uchime", 0L)
+                input[7] = sparse.call("cleaved.uchime", 0L)
+                input[8] = sparse.call("test.qual", 0L)
+                input[9] = sparse.call("test.distr", 0L)
+                input[10] = "test"
+                input[11] = "s1"
+                """
+            }
+        }
+        then {
+            assert process.success
+            // memory column of the task trace
+            def trace = new File("${metaDir}/trace.csv").readLines()*.split("\t")
+            assert trace[1][trace[0].toList().indexOf("memory")] == "4 GB"
+        }
+    }
+}

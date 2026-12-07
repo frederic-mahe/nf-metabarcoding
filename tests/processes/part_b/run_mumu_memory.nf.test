@@ -1,0 +1,44 @@
+nextflow_process {
+
+    name "dataset-bound memory: run_mumu (slurm profile)"
+    script "modules/local/part_b/run_mumu.nf"
+    process "run_mumu"
+    profile "slurm"
+    config "tests/config/slurm_on_local_executor.config"
+
+    // [S79] (D32): under -profile slurm the dataset-bound Part B steps ask
+    // for max(factor x staged input bytes, 2 GiB) x attempt. Evaluated on
+    // the local executor, in stub mode (the tool never reads the inputs),
+    // and read back from the task trace (memory column). The inputs are
+    // sparse files: large on paper, no data on disk. Factor for
+    // run_mumu: 2. Inputs: reduced_table, match_list, basename.
+
+    test("asks for 2 x the total size of the table and the match list") {
+        // COVERAGE: [S79]
+        tag "ci"
+        options "-stub"
+        when {
+            params { threads = 1 }
+            process {
+                """
+                def sparse = { name, bytes ->
+                    def f = workDir.resolve(name).toFile()
+                    def raf = new RandomAccessFile(f, "rw")
+                    raf.setLength(bytes)
+                    raf.close()
+                    file(f.toString())
+                }
+                input[0] = sparse.call("test_reduced.table", 1073741824L)
+                input[1] = sparse.call("test_otus.match_list", 1073741824L)
+                input[2] = "test"
+                """
+            }
+        }
+        then {
+            assert process.success
+            // memory column of the task trace
+            def trace = new File("${metaDir}/trace.csv").readLines()*.split("\t")
+            assert trace[1][trace[0].toList().indexOf("memory")] == "4 GB"
+        }
+    }
+}

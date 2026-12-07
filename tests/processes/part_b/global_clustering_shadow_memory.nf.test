@@ -1,0 +1,44 @@
+nextflow_workflow {
+
+    name "dataset-bound memory: global_clustering on the shadow path (slurm profile)"
+    script "tests/processes/part_b/part_B_shadow_clustering.nf"
+    workflow "part_B_shadow"
+    profile "slurm"
+    config "tests/config/slurm_on_local_executor.config"
+
+    // [S79] (D32): swarm on the shadow path (unmerged pairs) used 5.8-6.7x
+    // its input in the run traces, against at most 2x on the regular path,
+    // so the shadow global_clustering asks for 8 x its input instead of 3.
+    // The wrapper workflow is named like the real sub-workflow, so the
+    // task carries the fully qualified name the selector matches. Stub
+    // mode, sparse input, memory read back from the task trace.
+    // Inputs: global_fasta, basename.
+
+    test("the shadow global_clustering asks for 8 x the dereplicated fasta") {
+        // COVERAGE: [S79]
+        tag "ci"
+        options "-stub"
+        when {
+            params { threads = 1 }
+            workflow {
+                """
+                def f = workDir.resolve("test_notmerged.fas").toFile()
+                def raf = new RandomAccessFile(f, "rw")
+                raf.setLength(1073741824L)
+                raf.close()
+                input[0] = file(f.toString())
+                input[1] = "test_notmerged"
+                """
+            }
+        }
+        then {
+            assert workflow.success
+            def trace = new File("${metaDir}/trace.csv").readLines()*.split("\t")
+            def name = trace[0].toList().indexOf("name")
+            def memory = trace[0].toList().indexOf("memory")
+            def row = trace.find { it[name] == "part_B_shadow:global_clustering" }
+            assert row : "no part_B_shadow:global_clustering task in the trace"
+            assert row[memory] == "8 GB"
+        }
+    }
+}

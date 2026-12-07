@@ -60,6 +60,18 @@ version here must match `manifest.version` in
   The startup warning for an unset `--reference_size_gb` is gone
   (`D28`, `[S79]`, `[S141]`).
 
+- Under `-profile slurm`, the whole-dataset Part B steps (global
+  dereplication and clustering, both chimera searches, the
+  all-vs-all search, mumu, occurrence-table assembly and the optional
+  reclustering) now ask for a multiple of the size of the files they
+  receive (at least 2 GB, times the attempt number on retries), with
+  multiples measured on 22 runs. Until now they asked for a multiple
+  of `--dataset_size_gb`, a value nobody could measure precisely, or
+  for 16 to 64 GB when it was unset. The shadow-path clustering gets
+  its own multiple (8×), and the post-cleaving chimera search, which
+  had the default 4 GB, now follows its input too. The startup
+  warning for an unset `--dataset_size_gb` is gone (`D32`, `[S79]`).
+
 - With `--pool_fastq_by_folder`, when no subfolder holds fastq files
   but a scanned folder holds some directly (`--fastq_folder` pointed
   at `fastq_pass/barcode09` instead of `fastq_pass/`), the discovery
@@ -74,6 +86,9 @@ version here must match `manifest.version` in
 - `--reference_size_gb` still works, and still sets the memory of the
   taxonomic assignment, but logs a warning: leave it unset, the memory
   now follows the reference file (`D28`, `[S142]`).
+- `--dataset_size_gb` still works, and still sets the memory of the
+  whole-dataset Part B steps, but logs a warning: leave it unset, the
+  memory now follows the input files (`D32`, `[S147]`).
 
 ### Fixed
 
