@@ -56,7 +56,7 @@ coverage gate (`bash tests/coverage-gate.sh`) checks that every
 | `[S131]`| `--fastq_recursive`: scan subfolders at any depth, pairing within a folder, `[S126]` messages follow the flag | `tests/python/test_discover_fastq_pooling.py` | done | — |
 | `[S132]`| samplesheet: repeated single-end rows for one `sample` are pooled; paired or mixed duplicates still rejected | `tests/python/test_samplesheet_pooling.py`, `tests/main.nf.test` | done | — |
 | `[S133]`| `--fastq_recursive` ⟂ `--pool_fastq_by_folder`; either with `--input` stops at startup | `tests/main.nf.test` | done | — |
-| `[S134]`| console warnings go through `log.warn` (`WARN:`) and fit 80 columns (message ≤ 73 chars); detail to `.nextflow.log` | `tests/functions/resource_size_warnings.nf.test`, `tests/main.nf.test` | done | — |
+| `[S134]`| console warnings go through `log.warn` (`WARN:`) and fit 80 columns (message ≤ 73 chars); detail to `.nextflow.log` | `tests/functions/dataset_size_deprecation.nf.test`, `tests/main.nf.test` | done | — |
 | `[S22]`| Part B re-cleaves global swarm clusters using per-sample sub-seed presence; the cluster of the last sub-seed is cleaved too (D29); sub-clusters from the undirected tree, exact threshold over the run's sample count, no unsplit clusters, robust parsing (D30) | `tests/python/test_cluster_cleaver.py`, `tests/python/test_cluster_cleaver_last_cluster.py`, `tests/python/test_cluster_cleaver_audit.py`, `tests/functions/samples_in_basename.nf.test` | done    | D29, D30   |
 | `[S23]`| `notmerged` reserved suffix — sample IDs ending in `notmerged` are rejected | `tests/python/test_reserved_keyword.py`, `tests/main.nf.test` | done | —          |
 | `[S93]`| sample IDs restricted to safe charset `[A-Za-z0-9._-]` (shared validator) | `tests/python/test_sample_id.py` | done | — |
@@ -146,7 +146,8 @@ coverage gate (`bash tests/coverage-gate.sh`) checks that every
 | `[S110]`| `main.nf` compiles on Nextflow 25.10.x and latest stable (26.10+ strict parser: no `return` in a workflow body); mode dispatch is an if/else chain | `tests/check-compile.sh` (CI `config-checks` matrix) | done | — |
 | `[S118]`| every `params.<name>` the workflow reads is declared in `nextflow.config` (`null` when it has no default): no `Access to undefined parameter` warning, e.g. `fastq_folder` in Part C standalone | `tests/python/test_params_declared.py`, `tests/main_undefined_params.nf.test` | done | — |
 | `[S78]`| `--recover_unmerged` (default false) gates the whole shadow path ([S04]); off by default produces no `_notmerged` artefacts / no `part_B_shadow` | `tests/main.nf.test` | done | — |
-| `[S79]`| slurm runs warn at startup when `--dataset_size_gb` is unset (fixed-fallback memory may OOM large runs); silent off-slurm; the `--reference_size_gb` warning was dropped (D28) | `tests/functions/resource_size_warnings.nf.test` | done | D28 |
+| `[S79]`| slurm memory of the dataset-bound Part B steps = max(factor × staged input bytes, 2 GiB) × attempt (factors from D32; shadow `global_clustering` 8× via its fully qualified name; post-cleave chimera step included); `--dataset_size_gb` overrides with the former rule; no unset warning | `tests/processes/part_b/global_dereplication_memory.nf.test`, `tests/processes/part_b/global_clustering_memory.nf.test`, `tests/processes/part_b/chimera_detection_memory.nf.test`, `tests/processes/part_b/chimera_detection_post_cleave_memory.nf.test`, `tests/processes/part_b/find_similar_sequences_memory.nf.test`, `tests/processes/part_b/run_mumu_memory.nf.test`, `tests/processes/part_b/build_occurrence_table_memory.nf.test`, `tests/processes/part_b/recluster_search_memory.nf.test`, `tests/processes/part_b/recluster_merge_memory.nf.test`, `tests/processes/part_b/global_clustering_shadow_memory.nf.test` | red | D32 |
+| `[S147]`| `--dataset_size_gb` deprecated, still honoured; one startup warning when set (`dataset_size_deprecation()`) | `tests/functions/dataset_size_deprecation.nf.test` | red | D32 |
 | `[S70]`| `--input` samplesheet (fastq / fasta profiles): structural validation in `bin/parse_samplesheet.py`; folder-scan fallback, mutually exclusive | `tests/python/test_parse_samplesheet.py`, `tests/main.nf.test` | done | — |
 | `[S95]`| reject any samplesheet cell containing a raw TAB / newline / CR (would corrupt the normalized TSV); aborts naming row + column | `tests/python/test_samplesheet_delimiters.py` | done | — |
 | `[S71]`| `--outdir` single output root (data → `per_sample`/`occurrence_table`, logs → `logs/part_{a,b,c}`, `pipeline_info`); `--results_folder` deprecated alias; `--fastq_folder` input-only | `tests/functions/effective_outdir.nf.test`, `tests/main.nf.test` | done | D15, D16 |
@@ -203,22 +204,22 @@ coverage gate (`bash tests/coverage-gate.sh`) checks that every
 | `build_expected_error_file`     | `tests/processes/part_b/build_expected_error_file.nf.test`    | S28, S65     | done   |
 | `build_distribution_file`       | `tests/processes/part_b/build_distribution_file.nf.test`      | S29          | done   |
 | `list_all_cluster_seeds_of_size_greater_than_2` | `tests/processes/part_b/list_all_cluster_seeds_of_size_greater_than_2.nf.test` | S30 | done |
-| `global_dereplication`          | `tests/processes/part_b/global_dereplication.nf.test`         | S31, S55     | done   |
-| `global_clustering`             | `tests/processes/part_b/global_clustering.nf.test`            | S32, S45     | done   |
-| `chimera_detection`             | `tests/processes/part_b/chimera_detection.nf.test`            | S34          | done   |
+| `global_dereplication`          | `tests/processes/part_b/global_dereplication.nf.test`, `tests/processes/part_b/global_dereplication_memory.nf.test` | S31, S55, S79 | red |
+| `global_clustering`             | `tests/processes/part_b/global_clustering.nf.test`, `tests/processes/part_b/global_clustering_memory.nf.test` | S32, S45, S79 | red |
+| `chimera_detection`             | `tests/processes/part_b/chimera_detection.nf.test`, `tests/processes/part_b/chimera_detection_memory.nf.test` | S34, S79 | red |
 | `cleaving`                      | `tests/processes/part_b/cleaving.nf.test`                     | S22          | done   |
-| `build_occurrence_table`        | `tests/processes/part_b/build_occurrence_table.nf.test`       | S35, S127, S135 | done   |
-| `chimera_detection_post_cleave`            | `tests/processes/part_b/chimera_detection_post_cleave.nf.test`           | S37, S145    | done   |
+| `build_occurrence_table`        | `tests/processes/part_b/build_occurrence_table.nf.test`, `tests/processes/part_b/build_occurrence_table_memory.nf.test` | S35, S127, S135, S79 | red |
+| `chimera_detection_post_cleave`            | `tests/processes/part_b/chimera_detection_post_cleave.nf.test`, `tests/processes/part_b/chimera_detection_post_cleave_memory.nf.test` | S37, S145, S79 | red |
 | `search_for_terminal_gaps`      | `tests/processes/part_b/search_for_terminal_gaps.nf.test`     | S38          | done   |
 | `merge_substring_otus`          | `tests/processes/part_b/merge_substring_otus.nf.test`         | S39          | done   |
 | `extract_otu_fasta`             | `tests/processes/part_b/extract_otu_fasta.nf.test`            | S40          | done   |
 | `extract_mumu_fasta`            | `tests/processes/part_b/extract_mumu_fasta.nf.test`           | S40          | done   |
 | `trim_metadata_for_mumu`        | `tests/processes/part_b/trim_metadata_for_mumu.nf.test`       | S41          | done   |
-| `find_similar_sequences`        | `tests/processes/part_b/find_similar_sequences.nf.test`       | S42          | done   |
-| `run_mumu`                      | `tests/processes/part_b/run_mumu.nf.test`                     | S43          | done   |
+| `find_similar_sequences`        | `tests/processes/part_b/find_similar_sequences.nf.test`, `tests/processes/part_b/find_similar_sequences_memory.nf.test` | S42, S79 | red |
+| `run_mumu`                      | `tests/processes/part_b/run_mumu.nf.test`, `tests/processes/part_b/run_mumu_memory.nf.test` | S43, S79 | red |
 | `rebuild_post_mumu_table`       | `tests/processes/part_b/rebuild_post_mumu_table.nf.test`      | S44, S46     | done   |
-| `recluster_search`              | `tests/processes/part_b/recluster_search.nf.test`            | S103         | done   |
-| `recluster_merge`               | `tests/processes/part_b/recluster_merge.nf.test`             | S104, S105   | done   |
+| `recluster_search`              | `tests/processes/part_b/recluster_search.nf.test`, `tests/processes/part_b/recluster_search_memory.nf.test` | S103, S79 | red |
+| `recluster_merge`               | `tests/processes/part_b/recluster_merge.nf.test`, `tests/processes/part_b/recluster_merge_memory.nf.test` | S104, S105, S79 | red |
 | `summarize_part_b_read_counts`  | `tests/processes/part_b/summarize_part_b_read_counts.nf.test` | S107        | done   |
 | `skip_mumu_log`                 | `tests/processes/part_b/skip_mumu_log.nf.test`                | S137         | done   |
 | `split_occurrence_table`        | `tests/processes/part_b/split_occurrence_table.nf.test`       | S15          | done   |

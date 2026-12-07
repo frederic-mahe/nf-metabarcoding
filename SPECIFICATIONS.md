@@ -331,25 +331,44 @@ the latter case.
     and the account is unset/blank, and `null` when the account is given
     or the requirement is off; and `nextflow config -profile abims`
     resolves `params.require_slurm_account = true`.
-- `[S79]` under `-profile slurm`, the dataset-bound steps scale their
-  RAM request off `--dataset_size_gb`, falling back to fixed defaults
-  when the hint is unset ([S07]); the taxonomic-assignment steps follow
-  the reference instead ([S141]). Because a forgotten hint silently
-  under-provisions a large run — surfacing only as an OOM kill deep in
-  the pipeline — the workflow emits a **startup warning** (it does not
-  abort) when `--dataset_size_gb` is unset. The warning fires only
-  under `-profile slurm` (the resource tiers do not apply otherwise)
-  and points the user at the flag (or at overriding the step's memory
-  in a `-c site.config`, [S75]). The pure helper
-  `resource_size_warnings(profile, dataset_size_gb)` returns the
-  messages, each at most 73 characters ([S134]); the entry workflow
-  reads `workflow.profile` + the params and prints them. (`D28`
-  dropped the former `--reference_size_gb` warning.)
-  - **Pass when:** `resource_size_warnings` unit tests show: under
-    `slurm` (alone or in a comma-joined profile list) with
-    `--dataset_size_gb` unset it returns one warning naming
-    `dataset_size_gb`, at most 73 characters; with it set, none; a
-    non-`slurm` profile returns no warnings regardless.
+- `[S79]` under `-profile slurm`, the dataset-bound Part B steps size
+  their memory from the files they actually receive (`D32`): each
+  asks for `max(factor × input bytes, 2 GiB) × attempt` bytes, where
+  *input bytes* is the total size of the task's staged file inputs
+  (Part B only reads plain `.fas` / text files, [S27], so the size on
+  disk is the real size). The factors come from 22 run traces (`D32`):
+
+  | process                                          | factor |
+  |--------------------------------------------------|--------|
+  | `global_dereplication`                           | 3      |
+  | `global_clustering`                              | 3      |
+  | `global_clustering` on the shadow path           | 8      |
+  | `chimera_detection`                              | 2      |
+  | `chimera_detection_post_cleave`                  | 3      |
+  | `find_similar_sequences`, `recluster_search`     | 8      |
+  | `run_mumu`, `recluster_merge`                    | 2      |
+  | `build_occurrence_table`                         | 2      |
+
+  The shadow path's `global_clustering` is matched by its fully
+  qualified name (`.*part_B_shadow:global_clustering`), which takes
+  precedence over the simple-name rule. The rules live in
+  `conf/slurm.config` (a config file cannot call workflow functions);
+  the taxonomic-assignment steps follow their reference instead
+  ([S141]). When the deprecated `--dataset_size_gb` is set ([S147]),
+  it overrides the computed value with the former rule:
+  `<dataset_size_gb × 3 × attempt, as an integer> GB` for
+  `global_clustering` (both paths), `<dataset_size_gb × attempt> GB`
+  for the others. No startup warning is printed when it is unset
+  (`D32` dropped the former one).
+  - **Pass when:** under `-profile slurm` (run on the local executor,
+    in stub mode, with sparse input files), the task trace shows each
+    process above requesting `factor` GB for 1 GiB of input, summed
+    over several file inputs where the process has them;
+    `global_dereplication` requesting 2 GB (the floor) for a few
+    bytes, and 2 GB for `--dataset_size_gb 2`; `global_clustering`
+    requesting 6 GB for `--dataset_size_gb 2`; and `global_clustering`
+    called from a workflow named `part_B_shadow` requesting 8 GB for
+    1 GiB.
 - `[S08]` runs tools either from the local environment (PATH /
   `-profile conda` / `-profile modules`) or inside containers. Four
   engine profiles — `docker`, `podman`, `singularity`, `apptainer` —
@@ -1347,6 +1366,16 @@ with every other, and mumu merges distinct strains or species. See
   characters, [S134]), from the pure function
   `reference_size_deprecation(reference_size_gb)` (`null` when unset).
   - **Pass when:** `reference_size_deprecation` returns `null` for
+    `null` and the warning line, at most 73 characters, for a set
+    value.
+
+- `[S147]` `--dataset_size_gb` is **deprecated** (`D32`): still
+  honoured for one release as an override of `[S79]`, and, when set,
+  the run logs one startup warning `--dataset_size_gb is deprecated:
+  memory now follows the input files` (at most 73 characters,
+  [S134]), from the pure function
+  `dataset_size_deprecation(dataset_size_gb)` (`null` when unset).
+  - **Pass when:** `dataset_size_deprecation` returns `null` for
     `null` and the warning line, at most 73 characters, for a set
     value.
 
@@ -3077,8 +3106,8 @@ with itself. A pattern with equal sides is rejected (`[S67]`).
   are the primary tool for tuning per-step resources on a new cluster:
   they record the requested cpus/memory/`time` against the observed
   `peak_rss` / `peak_vmem` / `realtime` / `%cpu` per task, which is how a
-  site chooses `--dataset_size_gb` / `--reference_size_gb` ([S79]) or a
-  per-step memory override ([S75]). Files use fixed names with
+  site checks the memory factors ([S79], [S141]) or chooses a per-step
+  memory override ([S75]). Files use fixed names with
   `overwrite = true`, so a rerun / `-resume` refreshes them in place. The
   output root follows the [S71] precedence (`--outdir`, then the
   `--results_folder` alias, then `results`) when set via `--outdir` /
