@@ -1827,3 +1827,74 @@ the global seed even when the root sub-cluster is led by another
 member (`[S144]`), which a match on the `.fas2` names would miss.
 `build_occurrence_table` stays as it is: it already skips the
 replaced seeds (developer, 2026-12-03).
+
+
+## D32 — Dataset-bound memory from the data itself
+
+**Blocks:** a change to `[S79]` (and `[S07]`'s dataset-bound tiers).
+Related: `[S27]`, `[S75]`, `[S84]`, `[S141]`, `[S142]`, `D28`.
+**Status:** `open` — requested by the developer (2026-12-07).
+
+Under `-profile slurm`, the dataset-bound Part B steps ask for a
+multiple of `--dataset_size_gb` (`conf/slurm.config`), or a fixed
+amount when the hint is unset:
+
+| step(s)                                                              | with the hint      | unset          |
+|----------------------------------------------------------------------|--------------------|----------------|
+| `global_clustering`                                                  | 3 × hint × attempt | 64 GB × attempt |
+| `find_similar_sequences`, `recluster_search`, `chimera_detection*`   | 1 × hint × attempt | 32 GB × attempt |
+| `global_dereplication`, `build_occurrence_table`, `run_mumu`, `recluster_merge` | 1 × hint × attempt | 16 GB × attempt |
+
+Two problems:
+
+- **The hint is not defined.** The schema says "Approximate input
+  dataset size in GB" without saying which input. Users are likely to
+  give the size of their raw `fastq.gz` files, but the steps above
+  read Part B's input: one dereplicated, primer-trimmed `.fas` per
+  sample (`[S27]`), usually much smaller. Two careful users can give
+  values several-fold apart for the same run.
+- **The value is known to the pipeline.** Part B only reads plain
+  `.fas` files (from Part A, or globbed from `--fasta_folder`), so
+  their size on disk is their real size: the compression problem that
+  led `D28` to count bytes in `check_reference` does not apply. Every
+  step above has at least one file input, and a dynamic directive can
+  read a task input (`D28`, checked on Nextflow 26.04).
+
+The factors 3× and 1× are estimates written in the config comments,
+not measurements. Unlike `D28` (2.3× and 3.3×, from GenoToul traces),
+no `peak_rss` / input-size ratio has been recorded for Part B.
+
+**Proposal:** each dataset-bound step computes its memory from the
+size of what it reads, `input bytes × factor × attempt`, with a floor,
+as `[S141]` does for the references.
+
+Questions:
+
+1. **What is measured.** Options:
+   - (a) each step's own staged inputs (e.g. `global_dereplication`:
+     every per-sample `.fas`; `global_clustering`: the dereplicated
+     fasta; `run_mumu`: the table and the match list). Tight, no new
+     process input, no change to the subworkflows.
+   - (b) one study-wide number, the total size of Part B's `.fas`
+     inputs, computed once in the subworkflow and passed to every
+     step as a `val` input (the `[S141]` pattern). One number to
+     reason about, but it over-asks for the steps that read
+     dereplicated or clustered data.
+   - (c) nothing measured: keep the user hint and define it (Part B's
+     `.fas` total) in the schema and the README.
+2. **The factors.** Options:
+   - (a) keep 3× (swarm) and 1× (the others) for now, and revisit
+     after a large run's `execution_trace.txt` (`[S84]`).
+   - (b) measure first: block this entry until a real run gives
+     `peak_rss` / input ratios per step.
+3. **The floor** for tiny datasets. Options: 2 GB × attempt (as
+   `[S141]`), 4 GB × attempt, or the current fixed amounts
+   (16 / 32 / 64 GB) as floors.
+4. **`--dataset_size_gb` and the `[S79]` warning.** Options:
+   - (a) deprecated but still honoured for one release (overrides
+     the computed value, one-line deprecation warning, as
+     `[S142]`); the unset warning is dropped.
+   - (b) removed; the unset warning is dropped.
+   - (c) kept as a silent override; the unset warning is dropped.
+
+**Resolution:** pending.
