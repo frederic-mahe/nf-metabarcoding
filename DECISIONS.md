@@ -1833,8 +1833,8 @@ replaced seeds (developer, 2026-12-03).
 
 **Blocks:** a change to `[S79]` (and `[S07]`'s dataset-bound tiers).
 Related: `[S27]`, `[S75]`, `[S84]`, `[S103]`, `[S104]`, `[S141]`, `[S142]`, `[S145]`, `D28`.
-**Status:** `open` — requested by the developer (2026-12-07);
-answered the same day, `[S79]` amendment and tests pending.
+**Status:** `resolved` — requested and answered by the developer
+(2026-12-07). Specified as `[S79]` (amended) and `[S147]`.
 
 Under `-profile slurm`, the dataset-bound Part B steps ask for a
 multiple of `--dataset_size_gb` (`conf/slurm.config`), or a fixed

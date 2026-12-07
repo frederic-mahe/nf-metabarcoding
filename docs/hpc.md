@@ -45,18 +45,23 @@ What the `slurm` profile does:
   for cores: it feeds `task.cpus`, which is what the tools actually
   request (`vsearch/swarm/cutadapt --threads`/`--cores`). The
   single-threaded `mumu` and the bash/awk/python glue stay at one
-  core; `chimera_detection` reserves two (it is a
-  `filtering | uchime_denovo` pipe).
-- scales the memory-bound steps off `--dataset_size_gb`: `swarm`
-  fastidious global clustering asks for ~3× the dataset size (the
-  heaviest step), the other whole-dataset steps (`vsearch` global
-  dereplication, chimera detection, the all-vs-all self-search,
-  `mumu` and occurrence-table assembly) ~1×. Fixed fallbacks apply
-  when `--dataset_size_gb` is unset — and the workflow **warns at
-  startup** when it is (`[S79]`), since the fallback may be too small
-  for a large run and OOM mid-pipeline; set the size hint, or override
-  a specific step's memory in a `-c site.config` (see "Tuning for your
-  cluster" and `conf/site.config.example`).
+  core; the two chimera steps reserve two (each ends in a
+  `uchime_denovo` pipe).
+- sizes the memory of the whole-dataset Part B steps from the files
+  each one receives: a multiple of their total size, at least 2 GB,
+  times the attempt number on retries (`[S79]`). The multiples come
+  from the traces of 22 runs (`D32` in
+  [`DECISIONS.md`](../DECISIONS.md)): 3× for `vsearch` global
+  dereplication and swarm global clustering (8× on the shadow path,
+  `--recover_unmerged`), 2× for chimera detection, 3× after
+  cleaving, 8× for the all-vs-all self-search (and the optional
+  reclustering search), 2× for `mumu` (and the optional reclustering
+  merge) and for occurrence-table assembly. Nothing to set by hand;
+  to override one step, set its `memory` in a `-c site.config` (see
+  "Tuning for your cluster" and `conf/site.config.example`). The
+  former `--dataset_size_gb` hint is deprecated: it still overrides
+  this rule (the hint for every step, 3× the hint for swarm), with a
+  startup warning (`[S147]`).
 - sizes the taxonomic-assignment steps (`vsearch
   --usearch_global`/`--sintax`) from their own reference file: they
   load the reference and a k-mer index, so each asks for 4× the
@@ -117,7 +122,7 @@ is the command-by-command recipe for reading those values off a live
 cluster (and for checking the shipped ones — every nf-core-derived value
 here was stale until verified on the hardware). A cluster profile still
 composes with `-c site.config` below for anything site-local you want to
-layer on top (e.g. `--dataset_size_gb`, a shared image cache).
+layer on top (e.g. a shared image cache).
 
 ## Tuning for your cluster (`-c site.config`)
 

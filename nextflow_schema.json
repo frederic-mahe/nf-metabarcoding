@@ -361,7 +361,7 @@
                 "dataset_size_gb": {
                     "type": "number",
                     "minimum": 0,
-                    "description": "Approximate input dataset size in GB; the memory-bound steps scale off this."
+                    "description": "Deprecated: the whole-dataset Part B steps now size their memory from their input files. When set, overrides that (this value in GB, 3 x for global_clustering)."
                 },
                 "reference_size_gb": {
                     "type": "number",
