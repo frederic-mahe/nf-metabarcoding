@@ -1832,7 +1832,7 @@ replaced seeds (developer, 2026-12-03).
 ## D32 — Dataset-bound memory from the data itself
 
 **Blocks:** a change to `[S79]` (and `[S07]`'s dataset-bound tiers).
-Related: `[S27]`, `[S75]`, `[S84]`, `[S141]`, `[S142]`, `D28`.
+Related: `[S27]`, `[S75]`, `[S84]`, `[S103]`, `[S104]`, `[S141]`, `[S142]`, `[S145]`, `D28`.
 **Status:** `open` — requested by the developer (2026-12-07);
 answered the same day, `[S79]` amendment and tests pending.
 
@@ -1864,6 +1864,43 @@ Two problems:
 The factors 3× and 1× are estimates written in the config comments,
 not measurements. Unlike `D28` (2.3× and 3.3×, from GenoToul traces),
 no `peak_rss` / input-size ratio has been recorded for Part B.
+
+**Observations (2026-12-07).** The developer supplied the
+`execution_trace.txt` files of 22 recent slurm runs, small to middle
+size, with `--dataset_size_gb 8` (runs 1 and 22 are identical; 4, 14
+and 17 look like one dataset). The traces carry `rchar` / `wchar`
+but no work directory, so a step's input size is the upstream step's
+`wchar` where the chain is unambiguous (`global_clustering` ←
+`global_dereplication`; `find_similar_sequences` ←
+`extract_otu_fasta`; `run_mumu` ← `trim_metadata_for_mumu` +
+`find_similar_sequences`; `build_occurrence_table` ← its six
+producers), and the task's own `rchar` corrected for its pipes
+otherwise (`global_dereplication`: `cat | vsearch` reads its input
+twice; the chimera steps: an upper and a lower bound). Ratios below
+use inputs above ~50 MB; under that, the tools' fixed footprint
+(3–20 MB) swamps the ratio, and every task stayed under ~0.7 GB.
+
+| step                            | peak_rss / input, largest runs        | former factor  |
+|---------------------------------|---------------------------------------|----------------|
+| `global_dereplication`          | 1.4–1.8 regular, up to 2.3 shadow     | 1×             |
+| `global_clustering`, regular    | 0.6–2.0 (2.0 at 3.7 and 11.9 GB)      | 3×             |
+| `global_clustering`, shadow     | 5.8–6.7, in every large run           | 3×             |
+| `chimera_detection`             | ≤ 1.7 regular, ≤ 0.2 shadow           | 1×             |
+| `chimera_detection_post_cleave` | ≤ 2.2 (three-way pipe, rough)         | none, see below |
+| `find_similar_sequences`        | 6.4–6.7 (vsearch k-mer index)         | 1×             |
+| `run_mumu`                      | 1.6                                   | 1×             |
+| `build_occurrence_table`        | ≤ 0.8 regular, 1.3–1.6 shadow         | 1×             |
+
+Run 21's `global_dereplication` (14 GB read, 9.8 GB peak) was killed
+at 8 GB and succeeded on its second attempt. No trace covers the
+optional `recluster_search` / `recluster_merge` (`[S103]`, `[S104]`).
+
+**`chimera_detection_post_cleave` is not in the chimera tier.** The
+`conf/slurm.config` comment says `withName: 'chimera_detection'` also
+matches it, but `withName` matches the whole process name: in all 21
+runs it asked for the default 4 GB × attempt while `chimera_detection`
+asked for 8 GB. It peaked at 1.3 GB, so nothing failed, but its
+memory does not follow the dataset.
 
 **Proposal:** each dataset-bound step computes its memory from the
 size of what it reads, `input bytes × factor × attempt`, with a floor,
@@ -1902,13 +1939,33 @@ Questions:
 
 1. **(a)** each dataset-bound step sizes its memory from its own
    staged inputs; no new process input, no subworkflow change.
-2. **(a)** the factors stay at 3× (`global_clustering`) and 1× (the
-   other steps), to be revisited from a large run's
-   `execution_trace.txt` (`[S84]`).
+2. First **(a)**, keep 3× / 1×; then, once the traces above were
+   available, the developer chose factors from them (observed
+   maximum plus ~25–50 % headroom; the retries add 2× and 3×):
+
+   | step                                         | factor |
+   |----------------------------------------------|--------|
+   | `global_dereplication`                       | 3×     |
+   | `global_clustering`, regular path            | 3×     |
+   | `global_clustering`, shadow path             | 8×     |
+   | `chimera_detection`                          | 2×     |
+   | `chimera_detection_post_cleave`              | 3×     |
+   | `find_similar_sequences`, `recluster_search` | 8×     |
+   | `run_mumu`, `recluster_merge`                | 2×     |
+   | `build_occurrence_table`                     | 2×     |
+
+   The shadow `global_clustering` gets its own selector on its full
+   process name (`part_B_shadow:global_clustering`), so the regular
+   path does not over-ask. `recluster_search` and `recluster_merge`
+   have no data and copy the step of their tier.
 3. Floor: **2 GB × attempt**, as `[S141]`.
 4. **(a)** `--dataset_size_gb` is **deprecated but still honoured**
    for one release: when set, it overrides the computed value
-   (`hint × factor × attempt` GB, as before) and the run logs a
-   one-line deprecation warning, as `[S142]`. The `[S79]` warning
+   (`hint × former factor × attempt` GB, as before) and the run logs
+   a one-line deprecation warning, as `[S142]`. The `[S79]` warning
    for an unset `--dataset_size_gb` is **dropped**. The README slurm
    example drops the flag.
+5. `chimera_detection_post_cleave` becomes a dataset-bound step like
+   the others (its own inputs × 3 × attempt, 2 GB floor), with a
+   selector that matches it. The wrong `conf/slurm.config` comment is
+   corrected; its new wording goes to the developer for approval.
