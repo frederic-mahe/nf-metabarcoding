@@ -1833,7 +1833,8 @@ replaced seeds (developer, 2026-12-03).
 
 **Blocks:** a change to `[S79]` (and `[S07]`'s dataset-bound tiers).
 Related: `[S27]`, `[S75]`, `[S84]`, `[S141]`, `[S142]`, `D28`.
-**Status:** `open` — requested by the developer (2026-12-07).
+**Status:** `open` — requested by the developer (2026-12-07);
+answered the same day, `[S79]` amendment and tests pending.
 
 Under `-profile slurm`, the dataset-bound Part B steps ask for a
 multiple of `--dataset_size_gb` (`conf/slurm.config`), or a fixed
@@ -1897,4 +1898,17 @@ Questions:
    - (b) removed; the unset warning is dropped.
    - (c) kept as a silent override; the unset warning is dropped.
 
-**Resolution:** pending.
+**Resolution (2026-12-07):** the developer chose:
+
+1. **(a)** each dataset-bound step sizes its memory from its own
+   staged inputs; no new process input, no subworkflow change.
+2. **(a)** the factors stay at 3× (`global_clustering`) and 1× (the
+   other steps), to be revisited from a large run's
+   `execution_trace.txt` (`[S84]`).
+3. Floor: **2 GB × attempt**, as `[S141]`.
+4. **(a)** `--dataset_size_gb` is **deprecated but still honoured**
+   for one release: when set, it overrides the computed value
+   (`hint × factor × attempt` GB, as before) and the run logs a
+   one-line deprecation warning, as `[S142]`. The `[S79]` warning
+   for an unset `--dataset_size_gb` is **dropped**. The README slurm
+   example drops the flag.
