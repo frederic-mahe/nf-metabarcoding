@@ -436,7 +436,7 @@ nextflow run main.nf -profile slurm,singularity \
     --threads      8
 ```
 
-If your cluster has a pre-configured profile (`abims`, `genotoul`,
+If your cluster has a pre-configured profile (`bigouest`, `genotoul`,
 `ifb_core`, `meso`, `saga`; `[S87]`), use it instead of `slurm`, e.g.
 `-profile meso,singularity`. Site-specific settings go in a
 `-c site.config` file copied from
