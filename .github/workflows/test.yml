@@ -37,7 +37,7 @@ jobs:
             vsearch=2.32.0
             cutadapt=5.2
             swarm=3.2.0
-            mumu=1.1.4
+            mumu=1.2.0
 
       - name: Generate test fixtures
         run: bash tests/data/generate.sh
