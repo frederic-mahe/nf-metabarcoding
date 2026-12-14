@@ -669,7 +669,7 @@ def reference_size_deprecation(reference_size_gb) {
 def slurm_account_requirement_error(require_account, slurm_account) {
     // [S92]: a cluster profile may set params.require_slurm_account=true
     // when the site rejects jobs that are not charged to a project (the
-    // abims profile does). Return an error message naming --slurm_account
+    // bigouest profile does). Return an error message naming --slurm_account
     // when the requirement is in force but no account is set, so the run
     // aborts at startup instead of letting every sbatch bounce mid-run;
     // return null when the requirement is off or the account is supplied.

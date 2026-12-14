@@ -395,7 +395,7 @@ workflow {
         validate_params()
 
         // [S92]: a cluster profile may require --slurm_account
-        // (params.require_slurm_account, set by e.g. the abims profile whose
+        // (params.require_slurm_account, set by e.g. the bigouest profile whose
         // site charges every job to a project). Abort at startup when the
         // requirement is in force but no account is supplied, rather than
         // letting every sbatch be rejected mid-run. Silent when the flag is
