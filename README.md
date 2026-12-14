@@ -56,14 +56,14 @@ name it. `-r` pins a release (see the
 without it, Nextflow runs the latest commit on `main`:
 
 ```bash
-nextflow run frederic-mahe/nf-metabarcoding -r v0.9.0 -profile demo                   # tools from PATH
-nextflow run frederic-mahe/nf-metabarcoding -r v0.9.0 -profile demo,singularity       # tools in a container
-nextflow run frederic-mahe/nf-metabarcoding -r v0.9.0 -profile slurm,demo,singularity # on the cluster
+nextflow run frederic-mahe/nf-metabarcoding -r v0.10.0 -profile demo                   # tools from PATH
+nextflow run frederic-mahe/nf-metabarcoding -r v0.10.0 -profile demo,singularity       # tools in a container
+nextflow run frederic-mahe/nf-metabarcoding -r v0.10.0 -profile slurm,demo,singularity # on the cluster
 ```
 
 `nextflow pull frederic-mahe/nf-metabarcoding` updates the downloaded
 copy. From a clone of the repository, replace
-`frederic-mahe/nf-metabarcoding -r v0.9.0` with `main.nf`; the other
+`frederic-mahe/nf-metabarcoding -r v0.10.0` with `main.nf`; the other
 examples in this README use that form:
 
 ```bash
