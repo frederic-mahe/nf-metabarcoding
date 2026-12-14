@@ -5,7 +5,7 @@ nextflow_function {
     function "slurm_account_requirement_error"
 
     // [S92]: a cluster profile may make --slurm_account mandatory by
-    // setting params.require_slurm_account=true (the abims profile does).
+    // setting params.require_slurm_account=true (the bigouest profile does).
     // slurm_account_requirement_error is the pure core: it returns an
     // error message naming the flag when the requirement is in force but
     // the account is unset/blank, and null otherwise. The entry workflow

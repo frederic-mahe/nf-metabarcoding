@@ -9,6 +9,19 @@ version here must match `manifest.version` in
 
 ## [Unreleased]
 
+### Added
+
+- `bigouest` cluster profile (`-profile bigouest,singularity`): the
+  ABiMS Roscoff cluster is now part of bigouest. Values checked on the
+  cluster on 2026-12-14: 510 usable cores and 1450 GB per task (one
+  `cpu` node), `fast` (≤ 1 d) or `long` partition by wall-time, no
+  `bigmem` partition, binds `/shared` and `/scratch`;
+  `--slurm_account` stays mandatory (`[S87]`, `[S92]`).
+
+### Removed
+
+- The `abims` profile: use `-profile bigouest` instead (`[S87]`).
+
 ## [0.10.0] - 2026-12-14
 
 ### Added

@@ -92,7 +92,7 @@ nextflow run main.nf -profile meso,singularity \
 
 | Profile     | Site                                  | Engine to pair        |
 |-------------|---------------------------------------|-----------------------|
-| `abims`     | ABiMS, Station Biologique de Roscoff  | `singularity`         |
+| `bigouest`  | bigouest (formerly ABiMS, Roscoff)    | `singularity`³        |
 | `genotoul`  | Genotoul, INRAE Toulouse              | `apptainer`²          |
 | `ifb_core`  | IFB Core cluster                      | `singularity`         |
 | `meso`      | meso, CIRAD                           | `singularity`         |
@@ -109,6 +109,13 @@ requires a project account: add `--slurm_account nnXXXXk`.
 Wave-built image also covers `mumu`. `-profile genotoul,conda` is an
 alternative; `-profile genotoul,modules` works for `VSEARCH`/`swarm`/
 `Cutadapt` but Genotoul has no `mumu` module.
+
+³ The ABiMS cluster (Station Biologique de Roscoff) is now part of
+bigouest; the former `abims` profile is replaced by `bigouest`. bigouest
+charges every job to a project, so the profile requires
+`--slurm_account <project>`. `-profile bigouest,modules` works for
+`VSEARCH`/`swarm`/`Cutadapt`, but the only `mumu` module (1.0.2) is
+older than the required 1.2.0: use `singularity` or `apptainer`.
 
 These configs are **vendored** in [`conf/clusters/`](../conf/clusters) —
 copied into the repo and pinned, not fetched from nf-core/configs at

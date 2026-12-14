@@ -72,7 +72,7 @@ assert_matches() {
 # Each cluster: profile name -> its resourceLimits memory ceiling (the
 # largest node, as Nextflow renders it in `-flat` output).
 declare -A CLUSTER_MEMORY=(
-    [abims]='2 TB'
+    [bigouest]='1.4 TB'
     [genotoul]='3.9 TB'
     [ifb_core]='2 TB'
     [meso]='3.7 TB'
@@ -84,7 +84,7 @@ declare -A CLUSTER_MEMORY=(
 # apptainer/singularity as MODULES (loaded by its beforeScript, asserted
 # separately below); the rest expose singularity on PATH.
 declare -A CLUSTER_ENGINE=(
-    [abims]='singularity'
+    [bigouest]='singularity'
     [genotoul]='apptainer'
     [ifb_core]='singularity'
     [meso]='singularity'
@@ -107,15 +107,15 @@ for cluster in "${!CLUSTER_MEMORY[@]}"; do
         "process.array = 50" "${cluster}"
 done
 
-# abims routes memory-heavy tasks to its bigmem partition (which has more
-# memory than fast/long), otherwise picks fast/long by wall-time.
-assert_contains "abims: bigmem memory routing" \
-    "task.memory > 1400.GB ? 'bigmem'" "abims"
+# bigouest has no bigmem partition: fast and long share the same nodes,
+# so it picks fast/long by wall-time only.
+assert_contains "bigouest: wall-time partition routing" \
+    "task.time <= 24.h ? 'fast' : 'long'" "bigouest"
 
-# [S92]: abims charges every job to a project, so its profile requires
+# [S92]: bigouest charges every job to a project, so its profile requires
 # --slurm_account (the entry workflow aborts at startup when it is unset).
-assert_contains "abims: requires --slurm_account" \
-    "params.require_slurm_account = true" "abims"
+assert_contains "bigouest: requires --slurm_account" \
+    "params.require_slurm_account = true" "bigouest"
 
 # genotoul loads its container engine from a module via beforeScript.
 assert_contains "genotoul: apptainer module beforeScript" \
