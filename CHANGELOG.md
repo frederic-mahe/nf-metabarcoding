@@ -9,6 +9,8 @@ version here must match `manifest.version` in
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-14
+
 ### Added
 
 - `bigouest` cluster profile (`-profile bigouest,singularity`): the
