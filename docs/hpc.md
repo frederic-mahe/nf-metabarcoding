@@ -26,7 +26,7 @@ nextflow run main.nf -profile slurm,modules \
     --slurm_queue     normal \
     --module_vsearch  vsearch/2.32.0 \
     --module_swarm    swarm/3.2.0 \
-    --module_cutadapt  cutadapt/4.9 \
+    --module_cutadapt cutadapt/5.2 \
     --module_mumu     mumu/1.2.0 \
     --threads         8
 ```
